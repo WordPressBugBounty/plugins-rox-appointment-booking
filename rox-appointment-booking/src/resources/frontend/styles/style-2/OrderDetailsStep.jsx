@@ -15,7 +15,7 @@ import { useSelect } from "@wordpress/data";
 import { __, sprintf } from "@wordpress/i18n";
 import { sanitize } from "../../../components/common/Sanitize.js";
 import { panelText } from "../../../lib/panelContent.js";
-import { formatPrice, priceValue } from "../../../lib/price.js";
+import { formatPrice, formatPriceChange, priceAdjustmentDelta, priceAdjustmentNote, priceValue } from "../../../lib/price.js";
 import { formatTimeOfDay } from "../../../lib/locale.js";
 import { useBookingStore } from "../../../redux/booking-store-context.js";
 
@@ -176,7 +176,17 @@ const OrderDetailsStep = ({
 							{!booking.service?.hide_price_booking_panel &&
 								row(
 									__("Price", "rox-appointment-booking"),
-									formatPrice(booking.service?.price, currencySymbol),
+									// The normal price; an adjustment is listed as its own +/- line below.
+									formatPrice(
+										priceAdjustmentDelta(booking.service) !== 0 ? booking.service.base_price : booking.service?.price,
+										currencySymbol,
+									),
+								)}
+							{!booking.service?.hide_price_booking_panel &&
+								priceAdjustmentDelta(booking.service) !== 0 &&
+								row(
+									priceAdjustmentNote(booking.service) || __("Price adjustment", "rox-appointment-booking"),
+									formatPriceChange(priceAdjustmentDelta(booking.service), currencySymbol),
 								)}
 						</div>
 					</div>

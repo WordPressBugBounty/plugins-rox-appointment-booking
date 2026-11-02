@@ -14,6 +14,7 @@ use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
 use RoxAppointmentBooking\Modules\Order\Data\OrderModel;
 use RoxAppointmentBooking\Supports\Traits\RoxAppointmentBookingFilter;
 use RoxAppointmentBooking\Modules\Appointment\Services\AppointmentService;
+use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 /**
  * Class GetAppointment
@@ -149,7 +150,8 @@ class GetAppointment extends AbstractREST
             // order groups several bookings (CLAUDE.md §12.10). The Price
             // Breakdown card only ever lists this one appointment's line
             // items, so its "Total" must match, not the whole order's sum.
-            $appointmentOwnTotal = ($service ? (float) ($service->price ?? 0) : 0)
+            $servicePrice = ServicePrice::forAppointment($appointment, $service);
+            $appointmentOwnTotal = $servicePrice
                 + array_sum(array_column($extraServiceDetails, 'price'));
             $serviceDurationMinutes = $service ? (int) ($service->duration ?? 0) : 0;
             $appointmentDurationMinutes = $this->getAppointmentDurationMinutes($appointmentData, $serviceDurationMinutes, $extraServiceMinutes);
@@ -206,7 +208,10 @@ class GetAppointment extends AbstractREST
                 'payment_method' => $order ? $this->formatPaymentMethodLabel($order->payment_method ?? '') : '',
                 'order_status' => $orderStatus,
                 'subtotal' => $appointmentOwnTotal,
-                'service_price' => $service ? (float) ($service->price ?? 0) : 0,
+                'service_price' => $servicePrice,
+                // The price before any adjustment, then each adjustment's +/- in the order they applied.
+                'service_base_price' => ServicePrice::basePriceFor($appointment, $service),
+                'price_adjustments' => ServicePrice::adjustmentLines($appointment, $service),
                 'discount_amount' => $order ? (float) ($order->discount_amount ?? 0) : 0,
                 'coupon_code' => $order ? ($order->coupon_code ?? '') : '',
                 'tax_amount' => $order ? (float) ($order->tax_amount ?? 0) : 0,
@@ -260,6 +265,8 @@ class GetAppointment extends AbstractREST
                         'payment_status_label',
                         'subtotal',
                         'service_price',
+                        'service_base_price',
+                        'price_adjustments',
                         'discount_amount',
                         'coupon_code',
                         'tax_amount',

@@ -38,7 +38,10 @@ class AgentModel extends AbstractModel
         'weekly_schedule',
         'holiday',
         'special_days',
-        'special_days_only',
+        // "Special days only" brings one more column, claimed by the plugin
+        // that owns it through rox_appointment_booking_model_fillable. It stays
+        // out of this list so a site without that plugin — which has no such
+        // column — can never be made to write it. The cast below is a name only.
         'internal_notes',
         'experience_years',
         'certifications',

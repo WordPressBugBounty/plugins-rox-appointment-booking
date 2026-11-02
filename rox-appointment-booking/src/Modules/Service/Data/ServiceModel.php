@@ -33,27 +33,25 @@ class ServiceModel extends AbstractModel
         'price',
         'capacity',
         'max_capacity',
-        'deposit',
-        'deposit_type',
-        'deposit_amount',
         'weekly_schedule',
         'color',
         'sort_order',
         'hide_price_booking_panel',
         'hide_duration_booking_panel',
         'only_visible_to_agent',
-        'allow_without_agent',
-        'without_agent_capacity',
         'minimum_advance_enable',
         'minimum_advance_days',
         'minimum_advance_hours',
         'maximum_advance_enable',
         'maximum_advance_days',
         'maximum_advance_hours',
-        // Buffer time brings four more columns, claimed by the plugin that owns
-        // them through rox_appointment_booking_model_fillable. They stay out of
-        // this list so a site without that plugin — which has no such columns —
-        // can never be made to write them. The casts below are names only.
+        // Buffer time brings four more columns, the deposit rule three
+        // (deposit, deposit_type, deposit_amount) and agent-optional booking two
+        // (allow_without_agent, without_agent_capacity), claimed by the plugin
+        // that owns them through rox_appointment_booking_model_fillable. They
+        // stay out of this list so a site without that plugin — which has no
+        // such columns — can never be made to write them. The casts below are
+        // names only.
         'thumbnail_id',
         'status',
         'internal_notes',
@@ -106,21 +104,6 @@ class ServiceModel extends AbstractModel
     }
 
     /**
-     * Get formatted deposit amount with currency
-     *
-     * @param string|null $currency Defaults to the Payments settings currency symbol.
-     * @return string
-     */
-    public function getFormattedDepositAmount(?string $currency = null): string
-    {
-        if (!$this->deposit || !$this->deposit_amount) {
-            return '';
-        }
-        $currency = $currency ?? rox_appointment_booking__get_currency_symbol(rox_appointment_booking_payment_settings('payment_currency') ?? 'USD');
-        return $currency . number_format($this->deposit_amount, 2);
-    }
-
-    /**
      * Check if service is active
      *
      * @return bool
@@ -128,16 +111,6 @@ class ServiceModel extends AbstractModel
     public function isActive(): bool
     {
         return $this->status === 'active';
-    }
-
-    /**
-     * Check if service requires deposit
-     *
-     * @return bool
-     */
-    public function requiresDeposit(): bool
-    {
-        return !empty($this->deposit);
     }
 
     /**

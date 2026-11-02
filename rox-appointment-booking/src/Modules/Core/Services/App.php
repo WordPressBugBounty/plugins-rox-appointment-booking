@@ -165,6 +165,7 @@ class App
             // limited to their own bookings.
             'scopes' => Permissions::grantedScopes(),
             'isProUser' => rox_appointment_booking_is_pro_user(),
+            'agentLimit' => (int) apply_filters('rox_appointment_booking_agent_limit', 1),
             // Whether the Locations module should appear in the UI. Previously
             // computed inside AppConfig::getLocationMenuItem(); now surfaced as a
             // single boolean for the static JS sidebar config (config/sidebar.js).

@@ -13,6 +13,7 @@ import Icon from "../../../components/libs/Icon.jsx";
 import { sanitize } from "../../../components/common/Sanitize.js";
 import EmptyState from "./EmptyState.jsx";
 import ListSkeleton from "./ListSkeleton.jsx";
+import { fitIconOnLoad } from "./iconFit.js";
 
 const CardListStep = ({
 	items,
@@ -106,7 +107,7 @@ const CardListStep = ({
 					>
 						<span className="rbs1-card__icon">
 							{icon ? (
-								<img src={icon} alt="" />
+								<img src={icon} alt="" onLoad={fitIconOnLoad} />
 							) : (
 								<Icon name="fallbackbody" size="26" />
 							)}

@@ -14,6 +14,7 @@ use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 use RoxAppointmentBooking\Modules\Appointment\REST\GetAppointmentSchedule;
 use RoxAppointmentBooking\Modules\RelationshipModel\Data\ServiceCategoryRelationModel;
 use RoxAppointmentBooking\Modules\RelationshipModel\Data\ServiceLocationRelationModel;
+use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 /**
  * Class AppointmentService
@@ -143,10 +144,11 @@ class AppointmentService
                 );
             }
 
-            // Agent-less services (allow_without_agent) may be booked with no agent;
-            // everything else still requires one. agent_id is stored NULL when agent-less.
-            // Pro feature: without Pro active the service stays agent-required.
-            $allow_without_agent = defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && (bool) $service->allow_without_agent;
+            // Agent-less services may be booked with no agent; everything else
+            // still requires one. agent_id is stored NULL when agent-less.
+            // Without the plugin that owns the feature the service stays
+            // agent-required.
+            $allow_without_agent = ServiceService::allowsWithoutAgent($service);
             if (!$allow_without_agent && empty($appointmentData['agent_id'])) {
                 // translators: %s = field name
                 return new WP_Error('missing_field', sprintf(esc_html__('%s is required', 'rox-appointment-booking'), esc_html('agent_id')), ['status' => 400]);
@@ -283,8 +285,9 @@ class AppointmentService
             // required) until the sum of total_attendees reaches max_capacity —
             // unlike the single-occupancy and agent-less-multi-booking models below,
             // which count bookings, not people.
-            // Pro feature: without Pro active the service stays single-occupancy.
-            $is_group = defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && ($service->capacity === 'group');
+            // Without the plugin that owns group capacity the service stays
+            // single-occupancy and one booking takes the slot.
+            $is_group = ServiceService::isGroupCapacity($service);
             $total_attendees = 1;
 
             if ($is_group) {
@@ -293,10 +296,7 @@ class AppointmentService
                     $total_attendees = 1;
                 }
 
-                $max_capacity = (int) $service->max_capacity;
-                if ($max_capacity <= 0) {
-                    $max_capacity = 1;
-                }
+                $max_capacity = ServiceService::groupMaxCapacity($service);
 
                 $existing_attendees_query = AppointmentModel::query()
                     ->where('service_id', intval($appointmentData['service_id']))
@@ -376,10 +376,7 @@ class AppointmentService
                 // Slots are shared across all agents for this service. Reject when the
                 // number of overlapping non-cancelled bookings of THIS service already
                 // reaches its max_capacity (default 1).
-                $max_capacity = (int) $service->without_agent_capacity;
-                if ($max_capacity <= 0) {
-                    $max_capacity = 1;
-                }
+                $max_capacity = ServiceService::withoutAgentCapacity($service);
 
                 $overlapping_count = AppointmentModel::query()
                     ->where('service_id', intval($appointmentData['service_id']))
@@ -418,11 +415,19 @@ class AppointmentService
                 }
             }
 
+            // The price is fixed now; the client's own figure is never used.
+            $price_columns = ServicePrice::columns(ServicePrice::quote(
+                $service,
+                $appointmentData['date'],
+                $appointmentData['start_time'],
+                ['agent_id' => $agent_id, 'location_id' => $appointmentData['location_id'] ?? null, 'source' => 'panel']
+            ));
+
             $validated[] = [
                 'date' => $appointmentData['date'],
                 'start_time' => $full_start_time,
                 'end_time' => $full_end_time,
-                'fill' => [
+                'fill' => $price_columns + [
                     'customer_timezone' => $customer_timezone,
                     'customer_id' => $customerId,
                     'service_id' => intval($appointmentData['service_id']),
@@ -618,12 +623,8 @@ class AppointmentService
      */
     public function calculateAppointmentLineTotal(AppointmentModel $appointment): float
     {
-        $lineTotal = 0.0;
-
-        $service = ServiceModel::find($appointment->service_id);
-        if ($service) {
-            $lineTotal += (float) $service->price;
-        }
+        // The price the booking was made at, not today's service price.
+        $lineTotal = ServicePrice::forAppointment($appointment);
 
         $extraServiceIds = $appointment->extra_services ?? [];
         if (!empty($extraServiceIds) && is_array($extraServiceIds) && class_exists('\\RoxAppointmentBookingPro\\Modules\\ExtraService\\Data\\ExtraServiceModel')) {
@@ -664,65 +665,55 @@ class AppointmentService
     }
 
     /**
-     * Compute the pre-discount "due now" portion of an order from each
-     * appointment's service deposit rule (fixed/percent) — see
-     * dev-resources/DEPOSIT_PAYMENT_PLAN.md §5/§7.4. "due now" is the sum of
-     * ONLY the deposit-enabled lines' deposit amounts — a line without a
-     * deposit contributes nothing extra here; its price is covered either by
-     * the full-total fallback in saveOrder() (when no line in the order has
-     * a deposit at all) or deferred to amount_due_later alongside any
-     * deposit remainder (when at least one line does). Discount is applied
-     * once, against the combined due-now total, by the caller (saveOrder()).
+     * The pre-discount "due now" portion of an order.
+     *
+     * Deposits are an add-on feature: the rule lives with the plugin that owns
+     * the service deposit columns, which answers the filter below. The default
+     * is "nothing is due up front", which is how an order behaves for a plugin
+     * that never had deposits — the full total is due now and Pay Later stays
+     * available, and saveOrder()'s full-total fallback does the rest.
+     *
+     * An answering plugin returns the sum of ONLY the deposit-enabled lines'
+     * deposit amounts; a line without a deposit contributes nothing here, its
+     * price being covered either by that fallback (no line in the order has a
+     * deposit) or deferred to amount_due_later alongside any deposit remainder
+     * (at least one line does). Discount is applied once, against the combined
+     * due-now total, by the caller (saveOrder()).
      *
      * @param array $appointmentIds Appointment IDs.
      * @return array{due_now: float, deposit_amount: float, requires_online_payment: bool}
      */
     private function calculateServerDepositBreakdown(array $appointmentIds): array
     {
-        $dueNow = 0.0;
-        $depositAmount = 0.0;
-        $requiresOnlinePayment = false;
-
-        // Deposit payments are a Pro feature — without Pro active, every
-        // order behaves exactly as it did before this feature existed
-        // (full payment due now, Pay Later still available), same gating
-        // idiom as allow_without_agent elsewhere in this class.
-        if (!defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION')) {
-            return [
+        /**
+         * Filter the order's up-front payment breakdown.
+         *
+         * `requires_online_payment` true makes Pay Later invalid for the whole
+         * order, which is what a deposit demands.
+         *
+         * @param array $breakdown      due_now, deposit_amount, requires_online_payment.
+         * @param array $appointmentIds Appointments this order is being built from.
+         */
+        $breakdown = apply_filters(
+            'rox_appointment_booking_order_deposit_breakdown',
+            [
                 'due_now' => 0.0,
                 'deposit_amount' => 0.0,
                 'requires_online_payment' => false,
-            ];
+            ],
+            $appointmentIds
+        );
+
+        if (!is_array($breakdown)) {
+            $breakdown = [];
         }
 
-        foreach ($appointmentIds as $appointmentId) {
-            $appointment = AppointmentModel::find($appointmentId);
-            if (!$appointment) {
-                continue;
-            }
-
-            $service = ServiceModel::find($appointment->service_id);
-            if (!$service || !$service->requiresDeposit()) {
-                continue;
-            }
-
-            // Amelia model: a deposit requires an online payment method,
-            // so Pay Later is not offered for an order like this (§7.1).
-            $requiresOnlinePayment = true;
-
-            $lineTotal = $this->calculateAppointmentLineTotal($appointment);
-            $lineDeposit = $service->deposit_type === 'percent'
-                ? round($lineTotal * ((float) $service->deposit_amount) / 100, 2)
-                : min((float) $service->deposit_amount, $lineTotal);
-
-            $dueNow += $lineDeposit;
-            $depositAmount += $lineDeposit;
-        }
-
+        // Normalised here rather than trusted: the figures go straight into the
+        // order row and on to the gateway.
         return [
-            'due_now' => round($dueNow, 2),
-            'deposit_amount' => round($depositAmount, 2),
-            'requires_online_payment' => $requiresOnlinePayment,
+            'due_now' => round((float) ($breakdown['due_now'] ?? 0), 2),
+            'deposit_amount' => round((float) ($breakdown['deposit_amount'] ?? 0), 2),
+            'requires_online_payment' => !empty($breakdown['requires_online_payment']),
         ];
     }
 

@@ -265,13 +265,9 @@ class PatchAppointmentDate extends AbstractREST
         $scheduleOverlap = ServiceService::scheduleOverlap($newDate, $newStartTime, $newEndTime, $block);
 
         if (!$agentId) {
-            $maxCapacity = 1;
-            if (!empty($appointment->service_id)) {
-                $service = ServiceModel::find((int) $appointment->service_id);
-                if ($service && (int) $service->without_agent_capacity > 0) {
-                    $maxCapacity = (int) $service->without_agent_capacity;
-                }
-            }
+            $maxCapacity = ServiceService::withoutAgentCapacity(
+                !empty($appointment->service_id) ? ServiceModel::find((int) $appointment->service_id) : null
+            );
 
             $overlappingCount = AppointmentModel::where('service_id', $appointment->service_id)
                 ->where('id', '!=', $appointmentId)

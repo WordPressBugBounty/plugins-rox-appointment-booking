@@ -154,12 +154,6 @@ class GetEmailSettings extends AbstractREST
                     ? filter_var($override['enabled'], FILTER_VALIDATE_BOOLEAN)
                     : $default['enabled']);
 
-            // An unlicensed Pro e-mail reads as off, so the UI never shows a
-            // switch on for something that cannot send.
-            if (EmailTemplateRegistry::isProLocked($event)) {
-                $enabled = false;
-            }
-
             $templates[$key] = [
                 'enabled'         => $enabled,
                 'subject'         => (string) ($override['subject'] ?? $default['subject']),
@@ -206,8 +200,6 @@ class GetEmailSettings extends AbstractREST
                 'key'          => $eventKey,
                 'label'        => $event['label'] ?? $eventKey,
                 'description'  => $event['description'] ?? '',
-                // Pro-only events stay listed so the UI can show the upsell.
-                'pro'          => !empty($event['pro']),
                 'placeholders' => $event['placeholders'] ?? [],
                 'recipients'   => $recipients,
             ];

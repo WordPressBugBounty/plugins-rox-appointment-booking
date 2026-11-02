@@ -162,6 +162,9 @@ class BookingPanelStructure extends AbstractREST
             // the Pro plugin overrides via the system-fields filter.
             "systemFields" => rox_appointment_booking_system_fields(),
 
+            // True when an add-on can change a service's price by date and time.
+            "dynamicPricing" => \RoxAppointmentBooking\Supports\Pricing\ServicePrice::enabled(),
+
             // API endpoints for the booking panel
             "content" => [
                 "locationsApi" =>  esc_url_raw(get_rest_url(null, "rox-appointment-booking/v1/public/location")),
@@ -174,6 +177,7 @@ class BookingPanelStructure extends AbstractREST
             ],
             "store" => [
                 'bookingApi' => esc_url_raw(rest_url('rox-appointment-booking/v1/public/booking')),
+                'priceQuoteApi' => esc_url_raw(rest_url('rox-appointment-booking/v1/public/price-quote')),
                 'customerLoginApi' => esc_url_raw(rest_url('rox-appointment-booking/v1/public/customer/login')),
                 'customerResetPasswordApi' => esc_url_raw(rest_url('rox-appointment-booking/v1/public/customer/reset-password-request')),
                 'customerSetPasswordApi' => esc_url_raw(rest_url('rox-appointment-booking/v1/public/customer/reset-password')),

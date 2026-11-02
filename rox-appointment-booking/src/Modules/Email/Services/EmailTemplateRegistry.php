@@ -153,33 +153,6 @@ class EmailTemplateRegistry
     }
 
     /**
-     * Whether an event is a Pro-only feature.
-     *
-     * @param string $eventKey Event key.
-     * @return bool
-     */
-    public static function isPro(string $eventKey): bool
-    {
-        $event = self::event($eventKey);
-
-        return $event ? !empty($event['pro']) : false;
-    }
-
-    /**
-     * Whether an event is a Pro-only feature this site is not licensed for.
-     *
-     * A locked event stays in the catalogue so the settings UI can show the
-     * upsell, but it can never be switched on, saved or sent.
-     *
-     * @param string $eventKey Event key.
-     * @return bool
-     */
-    public static function isProLocked(string $eventKey): bool
-    {
-        return self::isPro($eventKey) && !rox_appointment_booking_is_pro_user();
-    }
-
-    /**
      * The placeholder tokens valid for an event, for the settings UI's
      * placeholder picker.
      *
@@ -205,7 +178,6 @@ class EmailTemplateRegistry
             'booking_rescheduled'    => self::eventBookingRescheduled(),
             'booking_cancelled'      => self::eventBookingCancelled(),
             'booking_status_changed' => self::eventBookingStatusChanged(),
-            'booking_reminder'       => self::eventBookingReminder(),
             'payment_received'       => self::eventPaymentReceived(),
             'payment_failed'         => self::eventPaymentFailed(),
             'payment_refunded'       => self::eventPaymentRefunded(),
@@ -225,7 +197,7 @@ class EmailTemplateRegistry
      *
      * @return string[]
      */
-    private static function siteTokens(): array
+    public static function siteTokens(): array
     {
         return [
             '{site_name}',
@@ -242,7 +214,7 @@ class EmailTemplateRegistry
      *
      * @return string[]
      */
-    private static function customerTokens(): array
+    public static function customerTokens(): array
     {
         return [
             '{customer_name}',
@@ -258,7 +230,7 @@ class EmailTemplateRegistry
      *
      * @return string[]
      */
-    private static function agentTokens(): array
+    public static function agentTokens(): array
     {
         return [
             '{agent_name}',
@@ -272,7 +244,7 @@ class EmailTemplateRegistry
      *
      * @return string[]
      */
-    private static function appointmentTokens(): array
+    public static function appointmentTokens(): array
     {
         return [
             '{service_name}',
@@ -328,7 +300,7 @@ class EmailTemplateRegistry
      *
      * @return string[]
      */
-    private static function linkTokens(): array
+    public static function linkTokens(): array
     {
         return [
             '{my_bookings_url}',
@@ -346,7 +318,7 @@ class EmailTemplateRegistry
      *
      * @return string
      */
-    private static function customerInfoBlock(): string
+    public static function customerInfoBlock(): string
     {
         return '<h3>' . esc_html__('Customer Information:', 'rox-appointment-booking') . '</h3>' .
             '<table style="border-collapse: collapse; width: 100%;">' .
@@ -362,7 +334,7 @@ class EmailTemplateRegistry
      *
      * @return string
      */
-    private static function appointmentSummaryBlock(): string
+    public static function appointmentSummaryBlock(): string
     {
         return '<table style="border-collapse: collapse; width: 100%;">' .
             '<tr><td style="padding: 8px; border: 1px solid #ddd;"><strong>' . esc_html__('Service:', 'rox-appointment-booking') . '</strong></td><td style="padding: 8px; border: 1px solid #ddd;">{service_name}</td></tr>' .
@@ -600,49 +572,6 @@ class EmailTemplateRegistry
                         self::appointmentSummaryBlock() .
                         self::customerInfoBlock() .
                         '<p><a href="{admin_appointment_url}">' . esc_html__('View in the dashboard', 'rox-appointment-booking') . '</a></p>',
-                ],
-            ],
-        ];
-    }
-
-    /**
-     * Reminder ahead of the appointment (WP-Cron driven).
-     *
-     * @return array<string, mixed>
-     */
-    private static function eventBookingReminder(): array
-    {
-        return [
-            'label'        => __('Booking Reminder', 'rox-appointment-booking'),
-            'description'  => __('Sent a configurable number of hours before the appointment starts. Requires WP-Cron to run.', 'rox-appointment-booking'),
-            // Pro-only: without a licence the reminder cron never runs and the
-            // Reminders settings section renders as an upsell.
-            'pro'          => true,
-            'placeholders' => array_merge(
-                self::siteTokens(),
-                self::customerTokens(),
-                self::agentTokens(),
-                self::appointmentTokens(),
-                self::linkTokens()
-            ),
-            'recipients'   => [
-                self::RECIPIENT_CUSTOMER => [
-                    'subject' => __('Reminder: your appointment is coming up', 'rox-appointment-booking'),
-                    'body'    => '<h2>' . esc_html__('Appointment Reminder', 'rox-appointment-booking') . '</h2>' .
-                        '<p>' . esc_html__('Dear', 'rox-appointment-booking') . ' <strong>{customer_name}</strong>,</p>' .
-                        '<p>' . esc_html__('This is a reminder about your upcoming appointment.', 'rox-appointment-booking') . '</p>' .
-                        self::appointmentSummaryBlock() .
-                        '{meet_link_block}' .
-                        '<p><a href="{my_bookings_url}">' . esc_html__('View my bookings', 'rox-appointment-booking') . '</a></p>',
-                ],
-                self::RECIPIENT_AGENT    => [
-                    'subject' => __('Reminder: upcoming appointment', 'rox-appointment-booking'),
-                    'body'    => '<h2>' . esc_html__('Appointment Reminder', 'rox-appointment-booking') . '</h2>' .
-                        '<p>' . esc_html__('Hello', 'rox-appointment-booking') . ' <strong>{agent_name}</strong>,</p>' .
-                        '<p>' . esc_html__('You have an upcoming appointment.', 'rox-appointment-booking') . '</p>' .
-                        self::appointmentSummaryBlock() .
-                        '{meet_link_block}' .
-                        self::customerInfoBlock(),
                 ],
             ],
         ];

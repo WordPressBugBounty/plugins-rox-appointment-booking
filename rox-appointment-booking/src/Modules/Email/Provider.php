@@ -3,7 +3,6 @@
 namespace RoxAppointmentBooking\Modules\Email;
 
 use RoxAppointmentBooking\Supports\Abstracts\AbstractLoader;
-use RoxAppointmentBooking\Modules\Email\Services\ReminderCronService;
 
 /**
  * Class Provider
@@ -27,23 +26,5 @@ class Provider extends AbstractLoader
             plugin_dir_path(__FILE__) . 'Services',
             plugin_dir_path(__FILE__) . 'REST',
         ]);
-        $this->registerReminderCron();
-    }
-
-    /**
-     * Register the hourly WP-Cron scan that sends appointment reminders.
-     *
-     * Scheduled unconditionally — the licence is checked when the scan runs, so
-     * activating Pro does not depend on the schedule being rebuilt.
-     *
-     * @return void
-     */
-    private function registerReminderCron(): void
-    {
-        add_action(ReminderCronService::HOOK, [ReminderCronService::class, 'run']);
-
-        if (!wp_next_scheduled(ReminderCronService::HOOK)) {
-            wp_schedule_event(time(), 'hourly', ReminderCronService::HOOK);
-        }
     }
 }

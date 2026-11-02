@@ -33,3 +33,39 @@ export const priceValue = (value) => {
  */
 export const formatPrice = (value, symbol = "$") =>
   `${symbol}${priceValue(value).toFixed(2)}`;
+
+/**
+ * The name of a booked service's price adjustment line, e.g. "Adjustment".
+ *
+ * @param {object} service Service on a booking in progress.
+ * @return {string} Adjustment titles joined by commas, or "" when no line is shown.
+ */
+export const priceAdjustmentNote = (service) =>
+  (Array.isArray(service?.price_adjustments) ? service.price_adjustments : [])
+    .map((adjustment) => adjustment?.title)
+    .filter(Boolean)
+    .join(", ");
+
+/**
+ * How much the adjustments moved a booked service's price, e.g. -30 or 27.
+ *
+ * @param {object} service Service on a booking in progress (quoted price on `price`, catalogue price on `base_price`).
+ * @return {number} The change, or 0 when the base price applies.
+ */
+export const priceAdjustmentDelta = (service) => {
+  if (!Array.isArray(service?.price_adjustments) || service.price_adjustments.length === 0) {
+    return 0;
+  }
+
+  return Math.round((priceValue(service.price) - priceValue(service.base_price)) * 100) / 100;
+};
+
+/**
+ * A price change with its sign, e.g. "+$27.00" or "-$30.00".
+ *
+ * @param {number} value  The change.
+ * @param {string} symbol Currency symbol to prefix.
+ * @return {string}
+ */
+export const formatPriceChange = (value, symbol = "$") =>
+  `${priceValue(value) < 0 ? "-" : "+"}${symbol}${Math.abs(priceValue(value)).toFixed(2)}`;

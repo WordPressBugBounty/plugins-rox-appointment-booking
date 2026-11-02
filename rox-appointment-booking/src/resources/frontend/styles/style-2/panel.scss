@@ -873,7 +873,6 @@
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: var(--rbs1-bg-badge);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -884,6 +883,18 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+
+    // A transparent upload (an icon, not a photo) — see iconFit.js. Shown
+    // whole; with no background the circle is invisible anyway, so it stops
+    // clipping too.
+    &.rbs1-card__icon--contain {
+      border-radius: 0;
+      overflow: visible;
+
+      img {
+        object-fit: contain;
+      }
     }
 
     // The fallback draws its own filled circle, so it stands in for the photo

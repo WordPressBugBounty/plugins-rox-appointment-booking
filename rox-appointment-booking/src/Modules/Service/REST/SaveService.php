@@ -189,28 +189,6 @@ class SaveService extends AbstractREST
             );
         }
 
-        // Validate deposit amount if deposit is enabled
-        if (!empty($params['deposit']) && !empty($params['deposit_amount'])) {
-            if (!is_numeric($params['deposit_amount']) || $params['deposit_amount'] < 0) {
-                return rox_appointment_booking_rest_response(
-                    data : null,
-                    code : 400,
-                    message : esc_html__('Deposit amount must be a valid positive number', 'rox-appointment-booking'),
-                    headers : ['status' => 400]
-                );
-            }
-
-            // A fixed deposit can never exceed the service's own price.
-            if (($params['deposit_type'] ?? '') === 'fixed' && isset($params['price']) && (float) $params['deposit_amount'] > (float) $params['price']) {
-                return rox_appointment_booking_rest_response(
-                    data : null,
-                    code : 400,
-                    message : esc_html__('Deposit amount cannot be greater than the service price', 'rox-appointment-booking'),
-                    headers : ['status' => 400]
-                );
-            }
-        }
-
         // Validate status
         if (!empty($params['status']) && !in_array($params['status'], ['active', 'inactive'])) {
             return rox_appointment_booking_rest_response(
@@ -221,15 +199,6 @@ class SaveService extends AbstractREST
             );
         }
 
-        // Validate deposit type
-        if (!empty($params['deposit']) && !empty($params['deposit_type']) && !in_array($params['deposit_type'], ['fixed', 'percent'])) {
-            return rox_appointment_booking_rest_response(
-                data : null,
-                code : 400,
-                message : esc_html__('Deposit type must be either fixed or percentage', 'rox-appointment-booking'),
-                headers : ['status' => 400]
-            );
-        }
 
         // Validate minimum and maximum extra services
         if (!empty($params['minimum_extra_services']) && (!is_numeric($params['minimum_extra_services']) || $params['minimum_extra_services'] < 0)) {
@@ -292,10 +261,12 @@ class SaveService extends AbstractREST
                 $params['status'] = 'active';
             }
 
-            // Convert boolean fields
+            // Convert boolean fields. A column owned by an add-on is coerced by
+            // the plugin that owns it, through
+            // rox_appointment_booking_service_save_params.
             $boolean_fields = [
-                'deposit', 'hide_price_booking_panel', 'hide_duration_booking_panel',
-                'only_visible_to_agent', 'allow_without_agent', 'set_service_specific_payment_methods',
+                'hide_price_booking_panel', 'hide_duration_booking_panel',
+                'only_visible_to_agent', 'set_service_specific_payment_methods',
                 'active_minimum_extra_service', 'active_maximum_extra_service',
                 'minimum_advance_enable', 'maximum_advance_enable'
             ];
@@ -304,7 +275,7 @@ class SaveService extends AbstractREST
             // submits them, so leave the stored value untouched instead of resetting
             // it to false (otherwise a Pro user's setting would be wiped on any edit).
             $preserve_when_absent = [
-                'allow_without_agent', 'hide_price_booking_panel',
+                'hide_price_booking_panel',
                 'minimum_advance_enable', 'maximum_advance_enable'
             ];
 
@@ -327,13 +298,6 @@ class SaveService extends AbstractREST
                 }
             }
 
-            // Agent-less concurrent-booking capacity: clamp to a positive integer
-            // (min 1) whenever the field is present, so a blank/0 input never stores
-            // an invalid capacity.
-            if (isset($params['without_agent_capacity'])) {
-                $params['without_agent_capacity'] = max(1, intval($params['without_agent_capacity']));
-            }
-
             // Booking window: every half is a count, so clamp to a non-negative
             // integer. Only when present — the Pro-locked Settings tab does not
             // submit them, and overwriting with 0 there would erase the window on
@@ -349,17 +313,18 @@ class SaveService extends AbstractREST
             }
 
 
-            // Group booking is a Pro feature — block a non-Pro save from newly
-            // setting capacity to 'group'. But if the service was ALREADY 'group'
-            // before this save (Pro active at the time), leave it alone: the form
-            // resubmits the existing value on every edit, and downgrading it here
-            // would permanently erase the group config on the next unrelated edit
-            // instead of just hiding it — it should keep degrading gracefully at
-            // read/booking time and resume automatically if Pro is reactivated.
+            // A group session needs a plugin that owns the feature, so without
+            // one a save cannot newly switch a service to it. A service that was
+            // ALREADY 'group' before this save is left alone: the form resubmits
+            // the existing value on every edit, and rewriting it here would
+            // permanently erase the group configuration on the next unrelated
+            // edit instead of just leaving it dormant — it degrades gracefully at
+            // read and booking time and resumes by itself once the owning plugin
+            // is active again.
             if (
                 isset($params['capacity']) && $params['capacity'] === 'group'
-                && !rox_appointment_booking_is_pro_user()
-                && $service->capacity !== 'group'
+                && !ServiceService::groupCapacitySupported()
+                && ($service->capacity ?? 'alone') !== 'group'
             ) {
                 $params['capacity'] = 'alone';
             }
@@ -489,14 +454,9 @@ class SaveService extends AbstractREST
                     'formatted_price' => $service->getFormattedPrice(),
                     'capacity' => $service->capacity,
                     'max_capacity' => $service->max_capacity,
-                    'deposit' => $service->deposit,
-                    'deposit_type' => $service->deposit_type,
-                    'deposit_amount' => $service->deposit_amount,
-                    'formatted_deposit_amount' => $service->getFormattedDepositAmount(),
                     'color' => $service->getColor(),
                     'status' => $service->status,
                     'is_active' => $service->isActive(),
-                    'requires_deposit' => $service->requiresDeposit(),
                     'thumbnail_id' => $service->thumbnail_id,
                     'internal_notes' => $service->internal_notes,
                     'categories' => $this->getServiceCategories($service),

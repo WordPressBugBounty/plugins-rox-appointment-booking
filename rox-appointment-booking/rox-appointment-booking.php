@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
  * Description: Appointment booking scheduling solution.
  * Plugin URI: https://wordpress.org/plugins/rox-appointment-booking/
  * Author: roxnor
- * Version: 1.3.2
+ * Version: 1.3.3
  * Author URI: http://roxnor.com
  * Requires PHP: 8.0
  * Text Domain: rox-appointment-booking
@@ -71,7 +71,7 @@ final class RoxAppointmentBooking
 		global $wpdb;
 
 		if (!defined('ROX_APPOINTMENT_BOOKING_VERSION')) {
-			define('ROX_APPOINTMENT_BOOKING_VERSION', '1.3.2');
+			define('ROX_APPOINTMENT_BOOKING_VERSION', '1.3.3');
 		}
 		if (!defined('ROX_APPOINTMENT_BOOKING_PREFIX')) {
 			define('ROX_APPOINTMENT_BOOKING_PREFIX', 'rox_appointment');
@@ -155,7 +155,57 @@ final class RoxAppointmentBooking
 
 		self::maybeUpgrade();
 
+		add_action('admin_notices', [$this, 'outdatedAddonNotice']);
+
 		new \RoxAppointmentBooking\Boot();
+	}
+
+	/**
+	 * Warn when an installed add-on is too old to answer this version's hooks.
+	 *
+	 * Several features are contributed by an add-on through filters this plugin
+	 * asks — a booking reminder, a deposit, a group session, agent-optional
+	 * booking, an agent held to their special days. An add-on older than the
+	 * build that introduced those hooks registers none of them, so this plugin
+	 * gets its own neutral defaults and those features quietly stop working
+	 * while their configuration still sits in the database.
+	 *
+	 * Nothing breaks and no data is touched, but the silence is the problem:
+	 * without this notice an owner sees deposits no longer charged and reminders
+	 * no longer sent with nothing to explain why.
+	 *
+	 * @return void
+	 */
+	public function outdatedAddonNotice() {
+		if ( ! defined( 'ROX_APPOINTMENT_BOOKING_PRO_VERSION' ) ) {
+			return;
+		}
+
+		// The build in which the five feature hooks landed.
+		if ( version_compare( ROX_APPOINTMENT_BOOKING_PRO_VERSION, '1.1.7', '>=' ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'update_plugins' ) ) {
+			return;
+		}
+		?>
+		<div class="notice notice-warning">
+			<p>
+				<strong><?php esc_html_e( 'Rox Appointment Booking: please update Rox Appointment Booking Pro.', 'rox-appointment-booking' ); ?></strong>
+			</p>
+			<p>
+				<?php
+				printf(
+					/* translators: 1: installed add-on version, 2: required add-on version */
+					esc_html__( 'Rox Appointment Booking Pro %1$s is older than this plugin expects (%2$s or newer). Until it is updated, booking reminders, deposits, group bookings, booking without an agent and "special days only" agents stay switched off. Your settings are kept and start working again as soon as the update is installed.', 'rox-appointment-booking' ),
+					esc_html( ROX_APPOINTMENT_BOOKING_PRO_VERSION ),
+					'1.1.7'
+				);
+				?>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -229,8 +279,10 @@ final class RoxAppointmentBooking
 	 * @return void
 	 */
 	public function deactivatePlugin() {
-		// Leaving the reminder scan scheduled would keep WP-Cron firing a hook
-		// nothing listens to once the plugin is gone.
+		// The reminder scan belongs to Pro, which schedules and clears its own
+		// hook. Cleared here too so a schedule left behind by an older build —
+		// when the scan still shipped in this plugin — does not keep WP-Cron
+		// firing a hook nothing listens to.
 		wp_clear_scheduled_hook( 'rox_appointment_booking_send_reminders' );
 	}
 }

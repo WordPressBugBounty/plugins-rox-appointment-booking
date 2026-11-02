@@ -2242,6 +2242,11 @@
       cursor: pointer;
     }
 
+    .switch-card-title-fade {
+      display: inline-block;
+      animation: switchCardTitleFade 0.2s ease;
+    }
+
     .toggler-pro-badge svg path {
       stroke: #D940D9;
     }
@@ -2310,6 +2315,15 @@
     > * {
       flex: 1 1 0;
       min-width: 0;
+    }
+  }
+
+  .buffer-time-expanded {
+    gap: 4px;
+
+    .buffer-slot-toggle .toggle-row {
+      padding-left: 0;
+      padding-right: 0;
     }
   }
 
@@ -2388,7 +2402,7 @@
     .scheduler-header-box {
       border-radius: 6px;
       background: #f3f4f9;
-      padding: 7px 9px;
+      padding: 7px 8px;
       display: flex;
     }
 
@@ -2779,6 +2793,28 @@
       display: inline-flex;
       align-items: center;
       cursor: pointer;
+
+      svg path {
+        fill: #97999e;
+        transition: fill 0.2s ease;
+      }
+
+      &:hover svg path {
+        fill: #000;
+      }
+
+      // The tooltip renders inside this span. Its two lines are set apart in
+      // Upload.jsx, so the box hugs the longer one instead of wrapping at
+      // antd's 250px cap and leaving a gap on the right.
+      .toggle-row-tooltip {
+        max-width: none;
+
+        .ant-tooltip-inner {
+          width: max-content;
+          padding: 10px;
+          font-weight: 400;
+        }
+      }
     }
 
     .upload-control__upload-btn,
@@ -3752,7 +3788,6 @@
       height: 36px;
       border-radius: 6px;
       box-shadow: none;
-      line-height: 1;
     }
 
     .ant-btn-default {
@@ -4062,6 +4097,16 @@
     font-size: 15px;
   }
 
+  @keyframes switchCardTitleFade {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
   @keyframes conditionalFadeIn {
     from {
       opacity: 0;
@@ -4173,7 +4218,7 @@
     width: 420px;
     height: 160px;
     border-radius: 10px;
-    padding: 20px 10px 10px 20px;
+    padding: 20px 20px 10px 20px;
   }
 
   // Longer warnings grow the modal instead of clipping it.
@@ -4565,9 +4610,17 @@
     font-size: 14px;
     font-weight: 400;
     gap: 10px;
+    // Themes style bare `button` elements (background + border); keep the
+    // button flat so it looks the same under any theme.
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
 
-    &:hover {
+    &:hover,
+    &:focus {
       background-color: #f5f7ff;
+      border: none;
+      color: #3560fb;
     }
   }
 

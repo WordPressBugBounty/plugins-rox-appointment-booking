@@ -483,7 +483,7 @@ class CustomerBookingsService
      */
     private function appointmentLineTotal(array $appt, ?ServiceModel $service): float
     {
-        $lineTotal = $service ? (float) $service->price : 0.0;
+        $lineTotal = \RoxAppointmentBooking\Supports\Pricing\ServicePrice::forAppointment((object) $appt, $service);
 
         $extraServiceIds = $appt['extra_services'] ?? [];
         if (!empty($extraServiceIds) && is_array($extraServiceIds) && class_exists('\\RoxAppointmentBookingPro\\Modules\\ExtraService\\Data\\ExtraServiceModel')) {

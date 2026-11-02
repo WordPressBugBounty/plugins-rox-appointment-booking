@@ -42,6 +42,9 @@ class AppointmentModel extends AbstractModel
         // rox_appointment_booking_model_fillable, exactly like the service row.
         'coupon_id',
         'purchase_details',
+        // The service price this booking was charged, and any adjustments behind it.
+        'service_price',
+        'price_adjustments',
         'status',
         'payment_status',
         'total_attendees',
@@ -64,6 +67,7 @@ class AppointmentModel extends AbstractModel
         'service_details' => 'json',
         'extra_services' => 'json',
         'purchase_details' => 'json',
+        'price_adjustments' => 'json',
         'service_id' => 'int',
         'agent_id' => 'int',
         'customer_id' => 'int',

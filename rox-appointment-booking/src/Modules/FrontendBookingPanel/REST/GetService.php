@@ -75,10 +75,6 @@ class GetService extends AbstractREST
         $currency = rox_appointment_booking_payment_settings('payment_currency') ?? 'USD';
         $currencySymbol = rox_appointment_booking__get_currency_symbol($currency);
         $categoryIds = $this->getCategoryIdsByServiceId($service->getID());
-        // Deposit payments are a Pro feature — booking panel never sees
-        // deposit info at all unless Pro is active, same idiom as
-        // allow_without_agent above.
-        $isPro = defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION');
 
         $data = [
             'id' => $service->getID(),
@@ -87,18 +83,22 @@ class GetService extends AbstractREST
             'hide_price_booking_panel' => (bool) $service->hide_price_booking_panel,
             'duration' => (int) $service->duration,
 
-            // Agent-optional booking is a Pro feature — flag is false unless Pro is active.
-            'allow_without_agent' => defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && (bool) $service->allow_without_agent,
-            // Group booking is a Pro feature — degrade to 'alone' if Pro isn't active.
-            'capacity' => $isPro ? $service->capacity : 'alone',
-            'max_capacity' => $service->max_capacity,
+            // Needs a plugin that owns agent-optional booking; without one the
+            // panel always asks for an agent, whatever the stored flag says.
+            'allow_without_agent' => ServiceService::allowsWithoutAgent($service),
+            // A group session needs a plugin that owns the feature; without one
+            // the panel books this service one customer at a time, whatever the
+            // stored column says.
+            'capacity' => ServiceService::isGroupCapacity($service) ? 'group' : 'alone',
+            'max_capacity' => ServiceService::groupMaxCapacity($service),
             'iconPath' => $service->thumbnail_id ? wp_get_attachment_url($service->thumbnail_id) : '',
             'currency_symbol' => $currencySymbol,
             'extraServices' => $this->getExtraServiceIdsByServiceId($service->getID()),
-            'deposit' => $isPro && $service->requiresDeposit(),
-            'deposit_type' => $isPro ? $service->deposit_type : null,
-            'deposit_amount' => $isPro ? (float) $service->deposit_amount : 0,
-            'deposit_display_amount' => $isPro ? $service->getFormattedDepositAmount($currencySymbol) : '',
+            // A deposit rule, when some plugin owns one, is added to both this
+            // payload and the detailed one below through
+            // rox_appointment_booking_frontend_service_payload. The booking
+            // panel treats the keys as absent otherwise and asks for the full
+            // price up front.
         ];
 
         if ($detailed) {
@@ -109,24 +109,31 @@ class GetService extends AbstractREST
                 'category_names' => $this->getCategoryNamesByServiceId($service->getID()), // All category names
                 'location' => $this->getLocationIdsByServiceId($service->getID()),
                 'agent' => $this->getAgentIdsByServiceId($service->getID()),
-                // Group booking is a Pro feature — degrade to 'alone' if Pro isn't active.
-                'capacity' => $isPro ? $service->capacity : 'alone',
-                'max_capacity' => $service->max_capacity,
+                // As above: no owning plugin, no group session.
+                'capacity' => ServiceService::isGroupCapacity($service) ? 'group' : 'alone',
+                'max_capacity' => ServiceService::groupMaxCapacity($service),
                 'description' => rox_appointment_booking_translate('service', $service->getID(), 'description', (string) $service->description),
                 'thumbnail_id' => $service->thumbnail_id,
                 'thumbnail_url' => $service->thumbnail_id ? wp_get_attachment_url($service->thumbnail_id) : '',
-                'deposit' => ($isPro && $service->deposit) ? ['1'] : [],
-                'deposit_type' => $isPro ? $service->deposit_type : null,
-                'deposit_amount' => $isPro ? $service->deposit_amount : null,
                 'weekly_schedule' => $service->weekly_schedule,
                 'hide_price_booking_panel' => $service->hide_price_booking_panel ? ['1'] : [],
                 'hide_duration_booking_panel' => $service->hide_duration_booking_panel ? ['1'] : [],
-                'allow_without_agent' => $service->allow_without_agent ? ['1'] : [],
                 'extra_services' => $this->getExtraServiceIdsByServiceId($service->getID()),
             ]);
         }
 
-        return $data;
+        /**
+         * Filter the booking panel's service payload.
+         *
+         * Lets the plugin that owns a service add-on column put it on the wire
+         * without this endpoint having to know the column exists — the deposit
+         * rule arrives this way.
+         *
+         * @param array $data     Payload as built above.
+         * @param object $service Service row.
+         * @param bool $detailed  Whether the detailed payload was requested.
+         */
+        return apply_filters('rox_appointment_booking_frontend_service_payload', $data, $service, $detailed);
     }
 
     /**

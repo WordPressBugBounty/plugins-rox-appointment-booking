@@ -116,11 +116,11 @@ class SaveAgent extends AbstractREST
             );
         }
 
-        // The free plan allows only a single agent; creating more requires Pro.
+        $agentLimit = (int) apply_filters('rox_appointment_booking_agent_limit', self::FREE_AGENT_LIMIT);
         if (
             !$id
-            && !rox_appointment_booking_is_pro_user()
-            && AgentModel::query()->count() >= self::FREE_AGENT_LIMIT
+            && $agentLimit > 0
+            && AgentModel::query()->count() >= $agentLimit
         ) {
             return rox_appointment_booking_rest_response(
                 data    : null,

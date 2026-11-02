@@ -89,17 +89,6 @@ class SendTestEmail extends AbstractREST
             );
         }
 
-        // A test send force-enables the template, so a Pro-only e-mail has to be
-        // refused here as well as in EmailService::isEnabled().
-        if (EmailTemplateRegistry::isProLocked($event)) {
-            return rox_appointment_booking_rest_response(
-                data: null,
-                code: 403,
-                message: esc_html__('This e-mail is a paid feature. Upgrade to send it.', 'rox-appointment-booking'),
-                headers: ['status' => 403]
-            );
-        }
-
         $to = sanitize_email((string) $request->get_param('to'));
         if ($to === '' || !is_email($to)) {
             $to = (string) wp_get_current_user()->user_email;

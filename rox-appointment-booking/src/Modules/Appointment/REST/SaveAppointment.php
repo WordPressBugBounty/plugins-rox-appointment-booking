@@ -16,6 +16,7 @@ use RoxAppointmentBooking\Modules\Payment\Data\PaymentModel;
 use RoxAppointmentBooking\Modules\Payment\Services\PaymentStatusSyncService;
 use RoxAppointmentBooking\Modules\Appointment\Services\AppointmentService;
 use RoxAppointmentBooking\Modules\RelationshipModel\Data\ServiceAgentRelationModel;
+use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 /**
  * Class SaveAppointment
@@ -96,6 +97,12 @@ class SaveAppointment extends AbstractREST
                 $oldDate          = $existing->date ?? '';
                 $oldStartTime     = $existing->start_time ?? '';
                 $sanitizedData['updated_by'] = $userId;
+
+                // A new service, date or time is priced again; otherwise the booking keeps its price.
+                if ($this->priceInputsChanged($existing, $sanitizedData)) {
+                    $sanitizedData = array_merge($sanitizedData, $this->priceColumns($sanitizedData));
+                }
+
                 $result = $existing->update($sanitizedData);
 
                 if (!empty($sanitizedData['payment_status'])) {
@@ -169,6 +176,8 @@ class SaveAppointment extends AbstractREST
                 $sanitizedData['updated_by'] = $userId;
 
                 $now = gmdate('Y-m-d H:i:s');
+
+                $sanitizedData = array_merge($sanitizedData, $this->priceColumns($sanitizedData));
 
                 $result = $model->create($sanitizedData);
 
@@ -275,13 +284,11 @@ class SaveAppointment extends AbstractREST
             ? intval(wp_unslash($data['service_id'])) 
             : null;
 
-        // Agent is required unless the selected service is agent-less
-        // (allow_without_agent). Stored NULL when omitted on an agent-less service.
-        // Agent-optional booking is a Pro feature — without Pro active, agent stays required.
+        // Agent is required unless the selected service is agent-less. Stored
+        // NULL when omitted on an agent-less service. Without the plugin that
+        // owns agent-optional booking an agent stays required.
         $selected_service = !empty($sanitized['service_id']) ? ServiceModel::find($sanitized['service_id']) : null;
-        $service_allows_no_agent = $selected_service
-            && defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION')
-            && (bool) $selected_service->allow_without_agent;
+        $service_allows_no_agent = ServiceService::allowsWithoutAgent($selected_service);
 
         if (isset($data['agent_id']) && intval(wp_unslash($data['agent_id'])) > 0) {
             $sanitized['agent_id'] = intval(wp_unslash($data['agent_id']));
@@ -525,12 +532,10 @@ class SaveAppointment extends AbstractREST
         // Scoped to the same agent when one is set, so each agent's own session
         // has its own attendee pool.
         $group_service = !empty($data['service_id']) ? ServiceModel::find($data['service_id']) : null;
-        // Pro feature: without Pro active the service stays single-occupancy.
-        if ($group_service && $group_service->capacity === 'group' && defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION')) {
-            $max_capacity = (int) $group_service->max_capacity;
-            if ($max_capacity <= 0) {
-                $max_capacity = 1;
-            }
+        // Without the plugin that owns group capacity the service stays
+        // single-occupancy and the block below never runs.
+        if (ServiceService::isGroupCapacity($group_service)) {
+            $max_capacity = ServiceService::groupMaxCapacity($group_service);
 
             $attendees_query = AppointmentModel::where('service_id', $data['service_id'])
                 ->where('date', $data['date'])
@@ -611,13 +616,9 @@ class SaveAppointment extends AbstractREST
         // reject when overlapping non-cancelled bookings of THIS service (any agent)
         // already reach max_capacity (default 1).
         if (empty($data['agent_id'])) {
-            $max_capacity = 1;
-            if (!empty($data['service_id'])) {
-                $service = ServiceModel::find($data['service_id']);
-                if ($service && (int) $service->without_agent_capacity > 0) {
-                    $max_capacity = (int) $service->without_agent_capacity;
-                }
-            }
+            $max_capacity = ServiceService::withoutAgentCapacity(
+                !empty($data['service_id']) ? ServiceModel::find($data['service_id']) : null
+            );
 
             $overlapping_count = AppointmentModel::where('service_id', $data['service_id'])
                 ->whereNotIn('status', ['cancelled', 'canceled', 'rejected'])
@@ -916,7 +917,54 @@ class SaveAppointment extends AbstractREST
 
         $totalAttendees = max(1, (int) ($appointmentData['total_attendees'] ?? 1));
 
-        return round((float) ($service->price ?? 0) * $totalAttendees + $extraServicesTotal, 2);
+        // The booking's recorded price, or the live one for a row that has none.
+        $unitPrice = isset($appointmentData['service_price']) && $appointmentData['service_price'] !== ''
+            ? (float) $appointmentData['service_price']
+            : (float) ($service->price ?? 0);
+
+        return round($unitPrice * $totalAttendees + $extraServicesTotal, 2);
+    }
+
+    /**
+     * The price columns for a booking at the service, date and time in the payload.
+     *
+     * @param array $data Sanitized appointment payload.
+     * @return array
+     */
+    private function priceColumns(array $data): array
+    {
+        $service = !empty($data['service_id']) ? ServiceModel::find((int) $data['service_id']) : null;
+
+        if (!$service) {
+            return [];
+        }
+
+        return ServicePrice::columns(ServicePrice::quote($service, $data['date'] ?? null, $data['start_time'] ?? null, [
+            'agent_id'    => $data['agent_id'] ?? null,
+            'location_id' => $data['location_id'] ?? null,
+            'source'      => 'admin',
+        ]));
+    }
+
+    /**
+     * Whether an edit changes what the booking's price depends on.
+     *
+     * @param AppointmentModel $existing Booking before the edit.
+     * @param array            $data     Sanitized appointment payload.
+     * @return bool
+     */
+    private function priceInputsChanged($existing, array $data): bool
+    {
+        if (!empty($data['service_id']) && (int) $existing->service_id !== (int) $data['service_id']) {
+            return true;
+        }
+
+        if (!empty($data['date']) && substr((string) $existing->date, 0, 10) !== substr((string) $data['date'], 0, 10)) {
+            return true;
+        }
+
+        return !empty($data['start_time'])
+            && ServicePrice::time((string) $existing->start_time) !== ServicePrice::time((string) $data['start_time']);
     }
 
     /**
@@ -963,6 +1011,9 @@ class SaveAppointment extends AbstractREST
         if (is_array($bookingIds) && count($bookingIds) > 1) {
             return;
         }
+
+        // Price from what the booking now records, not today's service price.
+        $appointmentData['service_price'] = ServicePrice::forAppointment(AppointmentModel::find($appointmentId), $service);
 
         $subtotal = $this->calculateOrderSubtotal($service, $appointmentData);
         $discountAmount = (float) ($order->discount_amount ?? 0);

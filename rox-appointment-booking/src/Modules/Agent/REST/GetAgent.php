@@ -132,7 +132,6 @@ class GetAgent extends AbstractREST
                 // components expecting an array.
                 'weekly_schedule' => json_decode($agent->weekly_schedule ?? '[]', true) ?? [],
                 'special_days' => json_decode($agent->special_days ?? '[]', true) ?? [],
-                'special_days_only' => !empty($agent->special_days_only),
                 'availability' => $agent->availability ?? [],
                 'holiday' => json_decode($agent->holiday ?? '[]', true) ?? [],
                 'internal_notes' => $agent->internal_notes ?? null,
@@ -145,7 +144,19 @@ class GetAgent extends AbstractREST
                 'social_profiles' => json_decode($agent->social_profiles ?? '[]', true) ?? [],
             ]);
         }
-        return $data;
+
+        /**
+         * Filter the agent payload.
+         *
+         * Lets the plugin that owns an agent add-on column put it on the wire
+         * without this endpoint having to know the column exists — the
+         * "special days only" switch arrives this way.
+         *
+         * @param array $data     Payload as built above.
+         * @param object $agent   Agent row.
+         * @param bool $detailed  Whether the detailed payload was requested.
+         */
+        return apply_filters('rox_appointment_booking_agent_payload', $data, $agent, $detailed);
     }
 
     /**

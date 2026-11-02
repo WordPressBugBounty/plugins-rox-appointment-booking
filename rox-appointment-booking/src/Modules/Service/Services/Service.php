@@ -71,11 +71,6 @@ class ServiceService
             $query->where('max_capacity', '<=', $filters['max_capacity']);
         }
 
-        // Apply deposit filter
-        if (isset($filters['has_deposit'])) {
-            $query->where('deposit', $filters['has_deposit'] ? 1 : 0);
-        }
-
         $total = $query->count();
         $services = $query->offset(($page - 1) * $per_page)
                           ->limit($per_page)
@@ -120,13 +115,6 @@ class ServiceService
             throw new \Exception(esc_html__('Max capacity must be a valid positive number', 'rox-appointment-booking'));
         }
 
-        // Validate deposit amount if deposit is enabled
-        if (!empty($data['deposit']) && !empty($data['deposit_amount'])) {
-            if (!is_numeric($data['deposit_amount']) || $data['deposit_amount'] < 0) {
-                throw new \Exception(esc_html__('Deposit amount must be a valid positive number', 'rox-appointment-booking'));
-            }
-        }
-
         // Validate status
         if (!empty($data['status']) && !in_array($data['status'], ['active', 'inactive'])) {
             throw new \Exception(esc_html__('Status must be either active or inactive', 'rox-appointment-booking'));
@@ -156,7 +144,7 @@ class ServiceService
 
         // Convert boolean fields
         $boolean_fields = [
-            'deposit', 'hide_price_booking_panel', 'hide_duration_booking_panel',
+            'hide_price_booking_panel', 'hide_duration_booking_panel',
             'only_visible_to_agent', 'set_service_specific_payment_methods',
             'active_minimum_extra_service', 'active_maximum_extra_service'
         ];
@@ -669,6 +657,150 @@ class ServiceService
         }
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * Whether this service shares one slot across unrelated customers up to a
+     * head count, instead of closing it after the first booking.
+     *
+     * Group capacity is an add-on feature: the plugin that owns it answers the
+     * filter below. Nothing answering means a service booked by one customer is
+     * taken, which is how every service behaves for a plugin that never had the
+     * feature — including a service whose `capacity` column still reads 'group'
+     * from a time when something did own it. The column is never rewritten for
+     * that, so the configuration survives and starts working again as soon as
+     * the owning plugin is back.
+     *
+     * @param ServiceModel|null $service Service being booked.
+     * @return bool
+     */
+    public static function isGroupCapacity(?ServiceModel $service): bool
+    {
+        if (!$service) {
+            return false;
+        }
+
+        /**
+         * Filter whether this service is booked as a group session.
+         *
+         * @param bool $isGroup False unless something owns the feature.
+         * @param ServiceModel $service Service being booked.
+         */
+        return (bool) apply_filters('rox_appointment_booking_service_group_capacity', false, $service);
+    }
+
+    /**
+     * Whether this service may be booked without choosing an agent.
+     *
+     * Agent-optional booking is an add-on feature: the plugin that owns the two
+     * columns behind it answers the filter below. Nothing answering means every
+     * service needs an agent, which is how booking works for a plugin that never
+     * had the feature — including a service whose `allow_without_agent` column
+     * still reads 1 from a time when something did own it. The column is never
+     * rewritten for that, so the configuration survives and starts working again
+     * as soon as the owning plugin is back.
+     *
+     * @param ServiceModel|null $service Service being booked.
+     * @return bool
+     */
+    public static function allowsWithoutAgent(?ServiceModel $service): bool
+    {
+        if (!$service) {
+            return false;
+        }
+
+        /**
+         * Filter whether this service can be booked with no agent.
+         *
+         * @param bool $allowed False unless something owns the feature.
+         * @param ServiceModel $service Service being booked.
+         */
+        return (bool) apply_filters('rox_appointment_booking_service_allows_without_agent', false, $service);
+    }
+
+    /**
+     * Whether anything on this site can offer agent-optional booking at all.
+     *
+     * Distinct from allowsWithoutAgent(), which judges one service as it is
+     * stored: this asks whether the mode is available, which is what the service
+     * form reads to decide whether to offer the toggle.
+     *
+     * @return bool
+     */
+    public static function withoutAgentSupported(): bool
+    {
+        /**
+         * Filter whether agent-optional booking is available on this site.
+         *
+         * @param bool $supported False unless something owns the feature.
+         */
+        return (bool) apply_filters('rox_appointment_booking_without_agent_supported', false);
+    }
+
+    /**
+     * How many bookings an agent-less slot of this service holds.
+     *
+     * Only meaningful while allowsWithoutAgent() is true: with no agent to be
+     * the scarce resource, this is what limits concurrency. Always at least 1,
+     * so a misconfigured row can never make a slot unbookable.
+     *
+     * @param ServiceModel|null $service Service being booked.
+     * @return int
+     */
+    public static function withoutAgentCapacity(?ServiceModel $service): int
+    {
+        /**
+         * Filter the concurrency an agent-less slot allows.
+         *
+         * @param int $capacity 1 unless something owns the feature.
+         * @param ServiceModel|null $service Service being booked.
+         */
+        $capacity = (int) apply_filters('rox_appointment_booking_service_without_agent_capacity', 1, $service);
+
+        return $capacity > 0 ? $capacity : 1;
+    }
+
+    /**
+     * Whether anything on this site can book a group session at all.
+     *
+     * Distinct from isGroupCapacity(), which judges one service as it is stored:
+     * this asks whether the mode is available, which is what a save needs to
+     * know before letting a service be switched to it, and what the service form
+     * reads to decide whether to offer it.
+     *
+     * @return bool
+     */
+    public static function groupCapacitySupported(): bool
+    {
+        /**
+         * Filter whether group sessions are available on this site.
+         *
+         * @param bool $supported False unless something owns the feature.
+         */
+        return (bool) apply_filters('rox_appointment_booking_group_capacity_supported', false);
+    }
+
+    /**
+     * How many attendees a group session holds.
+     *
+     * Only meaningful while isGroupCapacity() is true; it is the head count the
+     * slot stays open up to. Always at least 1, so a misconfigured row can
+     * never make a slot unbookable.
+     *
+     * @param ServiceModel|null $service Service being booked.
+     * @return int
+     */
+    public static function groupMaxCapacity(?ServiceModel $service): int
+    {
+        /**
+         * Filter the head count a group session holds.
+         *
+         * @param int $max     1 unless something owns the feature.
+         * @param ServiceModel|null $service Service being booked.
+         */
+        $max = (int) apply_filters('rox_appointment_booking_service_group_max_capacity', 1, $service);
+
+        return $max > 0 ? $max : 1;
     }
 
     /**

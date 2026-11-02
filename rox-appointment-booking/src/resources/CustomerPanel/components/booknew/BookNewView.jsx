@@ -9,6 +9,7 @@ import { apiGet, apiPost } from "../../data/api.js";
 import { displaySlotsFor, isDisplayDateOff } from "../../data/schedule.js";
 import { getCustomerTimezone } from "../../../lib/timezone.js";
 import { getSiteNow } from "../../../lib/locale.js";
+import { formatPriceChange, priceValue } from "../../../lib/price.js";
 import BookNewBootSkeleton, {
   ChoiceListSkeleton,
 } from "../skeletons/BookNewSkeleton.jsx";
@@ -51,6 +52,10 @@ export default function BookNewView({ onNavigate, prefill = null }) {
   const [boot, setBoot] = useState({ loading: true, error: null });
   const [customer, setCustomer] = useState(null);
   const [locationEnabled, setLocationEnabled] = useState(false);
+  // An add-on may price the picked slot by date and time; the server quotes it.
+  const [dynamicPricing, setDynamicPricing] = useState(false);
+  const [quote, setQuote] = useState(null);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
 
   const [step, setStep] = useState(0);
   const [sel, setSel] = useState(EMPTY);
@@ -89,6 +94,62 @@ export default function BookNewView({ onNavigate, prefill = null }) {
 
   const currentKey = steps[step] ? steps[step].key : null;
 
+  // The site date and time the booking is sent with, as the quote key.
+  const quoteDay = sel.siteDay || sel.day;
+  const quoteSlot = sel.siteSlot || sel.slot;
+  const quoteKey = sel.service && quoteDay && quoteSlot ? `${sel.service.id}|${quoteDay}|${quoteSlot}` : null;
+
+  useEffect(() => {
+    if (!dynamicPricing || !quoteKey) {
+      setQuote(null);
+      return undefined;
+    }
+
+    let active = true;
+    setQuote({ key: quoteKey, status: "loading" });
+
+    apiPost("public/price-quote", {
+      lines: [
+        {
+          service_id: sel.service.id,
+          date: quoteDay,
+          start_time: quoteSlot,
+          agent_id: sel.agent ? sel.agent.id : null,
+          location_id: sel.location ? sel.location.id : null,
+        },
+      ],
+    })
+      .then((res) => {
+        const line = res && res.data && res.data.lines && res.data.lines[0];
+        if (!active) return;
+        setQuote(
+          line && !line.error
+            ? {
+                key: quoteKey,
+                status: "ready",
+                unitPrice: Number(line.unit_price) || 0,
+                note: (line.adjustments || []).map((a) => a && a.title).filter(Boolean).join(", "),
+              }
+            : { key: quoteKey, status: "error" }
+        );
+      })
+      .catch(() => active && setQuote({ key: quoteKey, status: "error" }));
+
+    return () => {
+      active = false;
+    };
+  }, [dynamicPricing, quoteKey, quoteAttempt]);
+
+  // The quote for the slot on screen, once it has loaded.
+  const readyQuote = quote && quote.key === quoteKey && quote.status === "ready" ? quote : null;
+  const quotePending = dynamicPricing && !!quoteKey && !readyQuote;
+  const quoteLoading = quotePending && !(quote && quote.key === quoteKey && quote.status === "error");
+
+  // How far the quote moved the service's normal price; 0 when nothing changed it.
+  const adjustment = readyQuote && readyQuote.note
+    ? Math.round((readyQuote.unitPrice - priceValue(sel.service && sel.service.price)) * 100) / 100
+    : 0;
+
   // Resolve who is booking + whether the location step applies, once.
   useEffect(() => {
     let active = true;
@@ -101,6 +162,7 @@ export default function BookNewView({ onNavigate, prefill = null }) {
         if (!active) return;
         setCustomer((me && me.data) || null);
         setLocationEnabled(!!(struct && struct.data && struct.data.location));
+        setDynamicPricing(!!(struct && struct.data && struct.data.dynamicPricing));
         setBoot({ loading: false, error: null });
       } catch (e) {
         if (active) {
@@ -541,13 +603,32 @@ export default function BookNewView({ onNavigate, prefill = null }) {
                   <span className="value">{value || "—"}</span>
                 </div>
               ))}
+              {/* An adjusted price shows as the normal price plus a +/- line, then the total. */}
+              {adjustment !== 0 && (
+                <>
+                  <div className="detail-row">
+                    <span className="label">Price</span>
+                    <span className="value">{priceLabel(sel.service)}</span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="label">{readyQuote.note}</span>
+                    <span className="value">
+                      {formatPriceChange(adjustment, (sel.service && sel.service.currency_symbol) || "")}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="detail-row">
                 <span className="label">Total</span>
                 <span
                   className="value"
                   style={{ fontWeight: 700, color: "var(--primary)" }}
                 >
-                  {priceLabel(sel.service)}
+                  {readyQuote
+                    ? `${(sel.service && sel.service.currency_symbol) || ""}${readyQuote.unitPrice.toFixed(2)}`
+                    : quotePending
+                    ? "…"
+                    : priceLabel(sel.service)}
                 </span>
               </div>
             </div>
@@ -558,7 +639,7 @@ export default function BookNewView({ onNavigate, prefill = null }) {
               <Button variant="secondary" onClick={back} disabled={submitting}>
                 Back
               </Button>
-              <Button variant="primary" onClick={confirm} disabled={submitting}>
+              <Button variant="primary" onClick={confirm} disabled={submitting || quoteLoading}>
                 {submitting ? "Confirming…" : "Confirm Booking"}
               </Button>
             </div>
@@ -580,8 +661,13 @@ export default function BookNewView({ onNavigate, prefill = null }) {
       );
       return;
     }
+    if (quotePending) {
+      setQuoteAttempt((n) => n + 1);
+      showToast("error", "Price not ready", "We couldn't load the price for this time. Please try again.");
+      return;
+    }
     setSubmitting(true);
-    const price = Number(sel.service && sel.service.price) || 0;
+    const price = readyQuote ? readyQuote.unitPrice : Number(sel.service && sel.service.price) || 0;
     const payload = {
       first_name: customer.first_name,
       last_name: customer.last_name,

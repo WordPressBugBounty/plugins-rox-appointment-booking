@@ -4,19 +4,19 @@ Tags: booking, reservation, appointments, calendar, WooCommerce appointments
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
 
-Advanced booking plugin for appointments & events. Control scheduling, calendars, orders, time slots, WooCommerce appointments & payments with ease.
+WordPress booking plugin for appointments & events. Control scheduling, calendars, orders, time slots, WooCommerce appointments & payments with ease.
 
 == Description ==
 
-[Rox Appointment Booking](https://wpmet.com/plugin/rox-appointment-booking/?utm_source=org&utm_medium=readme) is a feature-rich, multi-purpose WordPress appointment & booking plugin. The team Wpmet, a credible name in the WordPress industry, has developed this tool for effortless appointment scheduling and service reservations of all sizes.
+[Rox Appointment Booking](https://wpmet.com/plugin/rox-appointment-booking/?utm_source=org&utm_medium=readme) is a feature-rich, multi-purpose WordPress appointment booking plugin. The team Wpmet, a credible name in the WordPress industry, has developed this tool for effortless appointment scheduling and service reservations of all sizes.
 
-Whether you run a salon, dental clinic, or professional practice, Rox Appointment Booking helps you build a modern booking system for your service business. It offers precise appointment controls for both administrators and customers.
+Whether you run a salon, dental clinic, or professional practice, this WordPress appointment booking  helps you build a modern online booking system for your service business. It offers precise appointment controls for both administrators and customers.
 
-From room booking to tour reservations to ticket sales, Rox Appointment Booking is designed to replace multiple single-purpose tools with one unified, free booking plugin for WordPress that scales as your business grows. Built by the Wpmet team — the same developers behind ElementsKit, ShopEngine, and MetForm, trusted by over 1,000,000 WordPress users worldwide — Rox Appointment Booking brings that same reliability to your scheduling workflow.
+From room booking to tour reservations to ticket sales, Rox Appointment Booking is designed to replace multiple single-purpose tools with one unified, free WordPress appointment booking plugin that scales as your business grows. Built by the Wpmet team — the same developers behind ElementsKit, ShopEngine, and MetForm, trusted by over 1,000,000 WordPress users worldwide — Rox Appointment Booking brings that same reliability to your scheduling workflow.
 
 🏆 A complete appointment booking solution! Check [**Appointments**](https://wpmet.com/plugin/rox-appointment-booking/appointment/?utm_source=org&utm_medium=readme) for a dedicated service building.
 
@@ -34,6 +34,12 @@ https://youtu.be/WYmVzxfpq6Y?si=S11UGz77T2E6JMKt
 **🌟** [Yoga Class Appointment](https://wpmet.com/plugin/rox-appointment-booking/yoga-studios/?utm_source=org&utm_medium=readme) **🌟**
 **🌟** [Beauty & Spa Salon Booking](https://wpmet.com/plugin/rox-appointment-booking/beauty-and-spa-salons/?utm_source=org&utm_medium=readme) **🌟**
 **🌟** [Event Booking](https://wpmet.com/plugin/rox-appointment-booking/event-agencies-and-hosts/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Consultation booking](https://wpmet.com/plugin/rox-appointment-booking/consultants/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Photography Studios](https://wpmet.com/plugin/rox-appointment-booking/photography/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Barbershop Appointments](https://wpmet.com/plugin/rox-appointment-booking/barbarshop/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Cleaning Services Appointment](https://wpmet.com/plugin/rox-appointment-booking/cleannex/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Appointment Booking for Law Farm](https://wpmet.com/plugin/rox-appointment-booking/law-firm/?utm_source=org&utm_medium=readme) **🌟**
+**🌟** [Senior Citizen Care Service Booking](https://wpmet.com/plugin/rox-appointment-booking/senior-care/?utm_source=org&utm_medium=readme) **🌟**
 
 
 ## Key Features
@@ -273,6 +279,22 @@ After activation, you can configure the plugin settings from the WordPress admin
 
 
 == Changelog ==
+Version: 1.3.3 // 2026-11-02
+* Added: Developer filter to adjust a service's price by the date and time it is booked.
+* Added: Price adjustments are shown as their own line in the appointment and order views. Customers see only the adjusted price, unless a developer filter shows them the line under its own label.
+* Added: A new service starts in the category picked in the Services page's category panel.
+* Improved: Every booking now keeps the service price it was booked at, so later price changes never alter past bookings.
+* Improved: The payment details in e-mails now list each service, its add-ons, the coupon discount and the total; e-mails to the admin and agents also list price adjustments.
+* Improved: Transparent icons are shown whole, without a default background, on the Style 2 booking panel.
+* Improved: The Save button on the Settings pages stays at the bottom of the screen.
+* Improved: Empty states, icons and buttons on the Services page's category panel and Extra Services list.
+* Improved: Delete confirmation popups now open in the centre of the screen.
+* Improved: The "Send notifications" checkbox was removed from the category and extra service forms.
+* Improved: Spacing and transitions on the service form and the Settings pages.
+* Fixed: Saving a service without a price opened the Weekly Schedule tab instead of the tab with the Price field.
+* Fixed: The bottom of letters such as "g" and "y" was cut off in long category names on the Services page.
+* Fixed: Buttons inside dropdowns could take on the active theme's button style.
+
 Version: 1.3.2 // 2026-10-13
 * Added: "Week Start Day" setting under Settings > General to choose the day every calendar starts its week on.
 * Added: Working hours lists, the "This Week" filter and the Overview's default range follow the Week Start Day.
@@ -583,6 +605,13 @@ Used to load the fonts for the admin and frontend UI via `https://fonts.googleap
 Provider: Google LLC
 * [Google Terms of Service](https://policies.google.com/terms)
 * [Google Privacy Policy](https://policies.google.com/privacy)
+
+4. **Flagcdn.com (Country Flag Images)**
+The phone number input field loads country flag SVG images from `https://flagcdn.com` to display the selected country's flag next to the dial code. Only the flag image file is fetched — no user data is sent to this service.
+Provider: Flagpedia / Flagcdn.com
+* [Flagcdn.com](https://flagcdn.com)
+* [GitHub Repository](https://github.com/lipis/flag-icons)
+* [MIT License](https://github.com/lipis/flag-icons/blob/main/LICENSE)
 
 
 == Frequently Asked Questions ==

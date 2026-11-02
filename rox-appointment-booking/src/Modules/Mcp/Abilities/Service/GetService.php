@@ -27,7 +27,7 @@ class GetService extends AbstractAbility
 
     public function description(): string
     {
-        return 'Returns one service in full: title, description, price, duration, capacity, deposit, categories, assigned agents, locations, booking window and whether it can be booked without an agent. Agents can only open services assigned to them.';
+        return 'Returns one service in full: title, description, price, duration, capacity, categories, assigned agents, locations, booking window and whether it can be booked without an agent. Agents can only open services assigned to them.';
     }
 
     protected function properties(): array

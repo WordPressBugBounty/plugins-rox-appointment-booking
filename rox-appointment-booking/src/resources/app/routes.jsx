@@ -16,7 +16,7 @@
 import React from "react";
 import { Navigate } from "react-router-dom";
 import { applyConfigFilters, HOOKS } from "../config/hooks.js";
-import { can } from "../config/env.js";
+import { can, isProUser } from "../config/env.js";
 import DashboardPage from "../pages/dashboard/DashboardPage.jsx";
 import CustomersPage from "../pages/customers/CustomersPage.jsx";
 import AgentsPage from "../pages/agents/AgentsPage.jsx";
@@ -32,6 +32,7 @@ import FormFieldsPage from "../pages/settings/FormFieldsPage.jsx";
 import IntegrationsPage from "../pages/settings/IntegrationsPage.jsx";
 import LocationsPage from "../pages/locations/LocationsPage.jsx";
 import CouponsPage from "../pages/coupons/CouponsPage.jsx";
+import PricingRulesUpsell from "../pages/pricingRules/PricingRulesUpsell.jsx";
 import RolesPage from "../pages/roles/RolesPage.jsx";
 
 /**
@@ -117,6 +118,8 @@ function baseRoutes() {
     // PHP — so it only works when Pro is active (= licensed).
     { path: "/locations", element: <LocationsPage /> },
     { path: "/coupons", element: <CouponsPage /> },
+    // Upsell only; with Pro active the Pro plugin registers the real page here.
+    ...(isProUser() ? [] : [{ path: "/pricing-rules", element: <PricingRulesUpsell /> }]),
     { path: "/profile", element: <ProfilePage /> },
     { path: "/global-settings", element: <SettingsPage /> },
     { path: "/form-fields", element: <FormFieldsPage /> },

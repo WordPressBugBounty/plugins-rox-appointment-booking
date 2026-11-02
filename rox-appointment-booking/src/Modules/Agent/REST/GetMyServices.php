@@ -8,6 +8,7 @@ use WP_Error;
 use RoxAppointmentBooking\Supports\Abstracts\AbstractREST;
 use RoxAppointmentBooking\Supports\Access\Permissions;
 use RoxAppointmentBooking\Modules\Appointment\Services\AppointmentService;
+use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 use RoxAppointmentBooking\Modules\RelationshipModel\Data\ServiceAgentRelationModel;
 use RoxAppointmentBooking\Modules\RelationshipModel\Data\ServiceCategoryRelationModel;
 
@@ -159,10 +160,7 @@ class GetMyServices extends AbstractREST
             'price' => (float) ($service->price ?? 0),
             'capacity' => $service->capacity !== null ? (int) $service->capacity : null,
             'max_capacity' => $service->max_capacity !== null ? (int) $service->max_capacity : null,
-            'deposit' => (bool) $service->deposit,
-            'deposit_type' => $service->deposit_type ?? '',
-            'deposit_amount' => (float) ($service->deposit_amount ?? 0),
-            'allow_without_agent' => (bool) $service->allow_without_agent,
+            'allow_without_agent' => ServiceService::allowsWithoutAgent($service),
             'status' => $service->status ?? 'active',
             'color' => $service->color ?? '',
             'thumbnail_url' => !empty($service->thumbnail_id) ? wp_get_attachment_url((int) $service->thumbnail_id) : null,

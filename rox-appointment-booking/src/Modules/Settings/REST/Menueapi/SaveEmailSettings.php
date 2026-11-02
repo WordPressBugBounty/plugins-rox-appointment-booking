@@ -139,17 +139,8 @@ class SaveEmailSettings extends AbstractREST
             $stored = [];
         }
 
-        // The two lead times belong to the Pro-only Booking Reminder event; an
-        // unlicensed site must not be able to write them, however the payload
-        // was built.
-        $reminderLocked = EmailTemplateRegistry::isProLocked('booking_reminder');
-
         foreach (self::SETTING_KEYS as $key) {
             if (!array_key_exists($key, $params)) {
-                continue;
-            }
-
-            if ($reminderLocked && str_starts_with($key, 'reminder_hours_before')) {
                 continue;
             }
 
@@ -248,11 +239,6 @@ class SaveEmailSettings extends AbstractREST
 
             // Unknown template key — never store it.
             if (!$default) {
-                continue;
-            }
-
-            // Pro-only event without a licence — never store it either.
-            if (EmailTemplateRegistry::isProLocked($event)) {
                 continue;
             }
 

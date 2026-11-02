@@ -203,14 +203,27 @@ class AgentService
     /**
      * Whether the agent can be booked on their special days only
      *
-     * Special Days is a Pro feature, so the switch is ignored while Pro is inactive.
+     * "Special days only" is an add-on switch: the plugin that owns the column
+     * answers the filter below. The default is false, which is how an agent
+     * behaves for a plugin that never had the switch — their weekly working
+     * hours apply and their special days add to them.
      *
      * @param AgentModel|null $agent Agent to check
      * @return bool True when the weekly working hours must be ignored
      */
     public static function isSpecialDaysOnly(?AgentModel $agent): bool
     {
-        return defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && $agent && !empty($agent->special_days_only);
+        if (!$agent) {
+            return false;
+        }
+
+        /**
+         * Filter whether this agent works on their special days only.
+         *
+         * @param bool $only  False unless something owns the switch.
+         * @param AgentModel $agent Agent being judged.
+         */
+        return (bool) apply_filters('rox_appointment_booking_agent_special_days_only', false, $agent);
     }
 
     /**

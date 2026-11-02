@@ -15,6 +15,7 @@ use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
 use RoxAppointmentBooking\Modules\Appointment\Data\AppointmentModel;
 use RoxAppointmentBooking\Modules\Agent\Data\AgentModel;
 use RoxAppointmentBooking\Modules\Payment\Data\PaymentModel;
+use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 /**
  * Class GetOrder
@@ -307,7 +308,7 @@ class GetOrder extends AbstractREST
                 $service = ServiceModel::find($appointment->service_id);
                 if ($service) {
                     $serviceDurationMinutes = (int) ($service->duration ?? 0);
-                    $servicePrice = (float) ($service->price ?? 0);
+                    $servicePrice = ServicePrice::forAppointment($appointment, $service);
                     $services[] = [
                         'title' => $service->title ?? '',
                         'type' => 'main',
@@ -316,12 +317,25 @@ class GetOrder extends AbstractREST
                         'price' => $servicePrice,
                         'price_formatted' => $currencySymbol . number_format($servicePrice, 2, '.', ''),
                     ];
+                    // The price before any adjustment, then each adjustment as its own +/- line;
+                    // together they add up to what the booking was charged.
+                    $basePrice = ServicePrice::basePriceFor($appointment, $service);
                     $priceItems[] = [
                         'title' => $service->title ?? '',
                         'type' => 'main',
-                        'price' => $servicePrice,
-                        'price_formatted' => $currencySymbol . number_format($servicePrice, 2, '.', ''),
+                        'price' => $basePrice,
+                        'price_formatted' => $currencySymbol . number_format($basePrice, 2, '.', ''),
                     ];
+
+                    foreach (ServicePrice::adjustmentLines($appointment, $service) as $line) {
+                        $priceItems[] = [
+                            'title' => $line['title'],
+                            'type' => 'adjustment',
+                            'price' => $line['amount'],
+                            'price_formatted' => ServicePrice::formatChange($line['amount'], $currencySymbol),
+                        ];
+                    }
+
                     $priceTotal += $servicePrice;
                 }
             }
@@ -635,7 +649,7 @@ class GetOrder extends AbstractREST
             if (!empty($appointment->service_id)) {
                 $service = ServiceModel::find($appointment->service_id);
                 if ($service && is_numeric($service->price)) {
-                    $serviceTotal = (float) $service->price * $attendees;
+                    $serviceTotal = ServicePrice::forAppointment($appointment, $service) * $attendees;
                 }
             }
 

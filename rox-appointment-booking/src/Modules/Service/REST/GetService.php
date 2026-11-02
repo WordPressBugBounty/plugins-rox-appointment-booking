@@ -114,15 +114,10 @@ class GetService extends AbstractREST
                 'max_capacity' => $service->max_capacity,
                 'description' => $service->description,
                 'thumbnail_id' => $service->thumbnail_id,
-                'deposit' => $service->deposit ? ['1'] : [],
-                'deposit_type' => $service->deposit_type,
-                'deposit_amount' => $service->deposit_amount,
                 'weekly_schedule' => $service->weekly_schedule,
                 'hide_price_booking_panel' => $service->hide_price_booking_panel ? ['1'] : [],
                 'hide_duration_booking_panel' => $service->hide_duration_booking_panel ? ['1'] : [],
                 'only_visible_to_agent' => $service->only_visible_to_agent ? ['1'] : [],
-                'allow_without_agent' => $service->allow_without_agent ? ['1'] : [],
-                'without_agent_capacity' => $service->without_agent_capacity,
                 'minimum_advance_enable' => $service->minimum_advance_enable ? ['1'] : [],
                 'minimum_advance_days' => $service->minimum_advance_days,
                 'minimum_advance_hours' => $service->minimum_advance_hours,
@@ -140,8 +135,9 @@ class GetService extends AbstractREST
             return [
                 'value' => $service->getID(),
                 'label' => $service->title,
-                // Agent-optional booking is a Pro feature — flag is false unless Pro is active.
-                'allow_without_agent' => defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && (bool) $service->allow_without_agent,
+                // Needs a plugin that owns agent-optional booking; without one
+                // the pickers always ask for an agent.
+                'allow_without_agent' => ServiceService::allowsWithoutAgent($service),
             ];
         }
 

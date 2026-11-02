@@ -112,8 +112,6 @@ class GetAgentServices extends AbstractREST
                     'description' => $service->description ?? '',
                     'duration' => $service->duration,
                     'price' => $service->price,
-                    'deposit' => $service->deposit ?? 0,
-                    'deposit_type' => $service->deposit_type ?? 'fixed',
                     'status' => $service->status ?? 'active',
                     'color' => $service->color ?? '#1890ff',
                     'thumbnail_id' => $service->thumbnail_id ?? null,

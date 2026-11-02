@@ -99,7 +99,9 @@ export async function requestPage(path, { params } = {}) {
     throw new Error(response?.message || __("Request failed", "rox-appointment-booking"));
   }
 
-  const meta = response.options || {};
+  const opts = response.options || {};
+  // Some endpoints nest pagination inside options.meta_data; others put it at options root.
+  const meta = opts.meta_data ?? opts;
   return {
     rows: Array.isArray(response.data) ? response.data : [],
     total: meta.total ?? (Array.isArray(response.data) ? response.data.length : 0),

@@ -8,6 +8,7 @@ use WP_Error;
 use RoxAppointmentBooking\Modules\Appointment\Data\AppointmentModel;
 use RoxAppointmentBooking\Modules\Mcp\Abilities\AbstractWriteAbility;
 use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
+use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 
 /**
  * Class AbstractAppointmentWrite
@@ -137,8 +138,7 @@ abstract class AbstractAppointmentWrite extends AbstractWriteAbility
         }
 
         if (!$agentId && $serviceId) {
-            $service  = ServiceModel::find($serviceId);
-            $capacity = $service && (int) $service->without_agent_capacity > 0 ? (int) $service->without_agent_capacity : 1;
+            $capacity = ServiceService::withoutAgentCapacity(ServiceModel::find($serviceId));
             if ($overlapping()->where('service_id', $serviceId)->count() >= $capacity) {
                 return new WP_Error('slot_already_booked', 'That time is fully booked for this service. Call get-available-slots to find a free time.', ['status' => 409]);
             }

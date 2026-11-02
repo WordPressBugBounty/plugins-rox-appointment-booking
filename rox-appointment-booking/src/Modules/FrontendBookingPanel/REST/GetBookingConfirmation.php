@@ -213,7 +213,12 @@ class GetBookingConfirmation extends AbstractREST
                 'start_time' => $appointment->start_time ? gmdate('H:i', strtotime($appointment->start_time)) : '',
                 'service' => [
                     'name' => $service->title ?? '',
-                    'price' => (float) ($service->price ?? 0),
+                    'price' => \RoxAppointmentBooking\Supports\Pricing\ServicePrice::forAppointment($appointment, $service),
+                    // Lets the receipt list the price change as its own line, when customers may see it.
+                    'base_price' => \RoxAppointmentBooking\Supports\Pricing\ServicePrice::basePriceFor($appointment, $service),
+                    'price_adjustments' => \RoxAppointmentBooking\Supports\Pricing\ServicePrice::customerAdjustments(
+                        \RoxAppointmentBooking\Supports\Pricing\ServicePrice::adjustmentsFor($appointment)
+                    ),
                 ],
                 'employee' => [
                     'name' => $agent->full_name ?? '',

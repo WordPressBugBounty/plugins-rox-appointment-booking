@@ -1387,10 +1387,10 @@ class GetAppointmentSchedule extends AbstractREST
                 );
             }
 
-            // Agent-less path only when no agent is passed AND the service allows it.
-            // Agent-optional booking is a Pro feature: without Pro active every
-            // service is treated as agent-required (DB flag is ignored, not wiped).
-            $allow_without_agent = defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && (bool) $service_exists->allow_without_agent;
+            // Agent-less path only when no agent is passed AND the service allows
+            // it. Without the plugin that owns agent-optional booking every
+            // service is agent-required (the stored flag is ignored, not wiped).
+            $allow_without_agent = ServiceService::allowsWithoutAgent($service_exists);
             $is_agent_less = empty($agent_id) && $allow_without_agent;
 
             $agent_service = new AgentService();
@@ -1532,18 +1532,17 @@ class GetAppointmentSchedule extends AbstractREST
             $final_holidays = $this->mergeHolidays($agent_holidays, $global_holidays);
 
             // Group-capacity service: a slot stays open (shared across unrelated
-            // customers) until the sum of attendees reaches service.max_capacity,
-            // instead of closing after the first booking. Takes priority over the
-            // agent-less multi-booking model below when both happen to apply.
-            $is_group = defined('ROX_APPOINTMENT_BOOKING_PRO_VERSION') && ($service_exists->capacity === 'group');
+            // customers) until the sum of attendees reaches the session's head
+            // count, instead of closing after the first booking. Takes priority
+            // over the agent-less multi-booking model below when both happen to
+            // apply. False unless some plugin owns the feature, in which case
+            // the service is booked single-occupancy like any other.
+            $is_group = ServiceService::isGroupCapacity($service_exists);
 
             if ($is_group) {
                 $special_days = $is_agent_less ? [] : $this->getProcessedSpecialDays((int)$agent_id, $slot_step, (int)$service_duration, $buffer_before, $buffer_after);
 
-                $max_capacity = (int) $service_exists->max_capacity;
-                if ($max_capacity <= 0) {
-                    $max_capacity = 1;
-                }
+                $max_capacity = ServiceService::groupMaxCapacity($service_exists);
 
                 $booked_timeslots = $this->getBookedTimeslotsByGroupCapacity(
                     (int)$service_id,
@@ -1559,10 +1558,7 @@ class GetAppointmentSchedule extends AbstractREST
                 // No agent → no agent special days; block slots by service capacity.
                 $special_days = [];
 
-                $max_capacity = (int) $service_exists->without_agent_capacity;
-                if ($max_capacity <= 0) {
-                    $max_capacity = 1;
-                }
+                $max_capacity = ServiceService::withoutAgentCapacity($service_exists);
 
                 $booked_timeslots = $this->getBookedTimeslotsByServiceCapacity(
                     (int)$service_id,

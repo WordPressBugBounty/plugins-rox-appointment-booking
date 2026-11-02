@@ -447,8 +447,8 @@ trait RoxAppointmentBookingFilter
     protected function getPaginationParams(WP_REST_Request $request): array
     {
         return [
-            'page' => $request->get_param('page') ?? 1,
-            'per_page' => $request->get_param('per_page') ?? 10,
+            'page' => (int) ($request->get_param('page') ?? 1),
+            'per_page' => (int) ($request->get_param('per_page') ?? 10),
         ];
     }
 

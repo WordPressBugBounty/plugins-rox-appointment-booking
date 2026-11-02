@@ -11,6 +11,7 @@ import { formatPrice } from "../../../lib/price.js";
 import { useBookingStore } from "../../../redux/booking-store-context.js";
 import EmptyState from "./EmptyState.jsx";
 import ListSkeleton from "./ListSkeleton.jsx";
+import { fitIconOnLoad } from "./iconFit.js";
 
 const ServicesStep = ({
 	services,
@@ -87,7 +88,7 @@ const ServicesStep = ({
 					>
 						<span className="rbs1-card__icon">
 							{service.iconPath ? (
-								<img src={service.iconPath} alt="" />
+								<img src={service.iconPath} alt="" onLoad={fitIconOnLoad} />
 							) : (
 								<Icon name="fallbackbody" size="26" />
 							)}

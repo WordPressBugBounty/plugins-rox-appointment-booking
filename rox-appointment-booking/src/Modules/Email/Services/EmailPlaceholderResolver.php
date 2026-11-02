@@ -10,6 +10,7 @@ use RoxAppointmentBooking\Modules\Category\Data\CategoryModel;
 use RoxAppointmentBooking\Modules\Customer\Data\CustomerModel;
 use RoxAppointmentBooking\Modules\Order\Data\OrderModel;
 use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
+use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 use RoxAppointmentBookingPro\Modules\Location\Data\LocationModel;
 
@@ -49,7 +50,7 @@ class EmailPlaceholderResolver
             self::agentValues($agent),
             self::appointmentValues($appointments, $first, $context, $readerZone),
             self::orderValues($order, $context),
-            self::tableValues($appointments, $order, $context, $readerZone),
+            self::tableValues($appointments, $order, $context, $readerZone, $recipientType),
             self::changeValues($context),
             self::accountValues($context),
             self::linkValues($first)
@@ -424,13 +425,14 @@ class EmailPlaceholderResolver
      * @param OrderModel|null $order Order model.
      * @param array $context Event context.
      * @param string $readerZone Zone to read the times on, '' for site time.
+     * @param string $recipientType Recipient type.
      * @return array<string, string>
      */
-    private static function tableValues(array $appointments, ?OrderModel $order, array $context, string $readerZone = ''): array
+    private static function tableValues(array $appointments, ?OrderModel $order, array $context, string $readerZone = '', string $recipientType = ''): array
     {
         return [
             '{appointments_table}'    => self::buildAppointmentsTable($appointments, $readerZone),
-            '{payment_details_table}' => self::buildPaymentDetailsTable($order, (array) ($context['payment'] ?? [])),
+            '{payment_details_table}' => self::buildPaymentDetailsTable($order, (array) ($context['payment'] ?? []), $recipientType === EmailTemplateRegistry::RECIPIENT_CUSTOMER),
             '{custom_fields_table}'   => self::buildCustomFieldsTable($order),
             '{meet_link_block}'       => self::buildMeetLinkBlock($appointments),
         ];
@@ -592,15 +594,16 @@ class EmailPlaceholderResolver
      *
      * @param OrderModel|null $order Order model.
      * @param array $payment Payment result.
+     * @param bool $forCustomer Whether the e-mail goes to the customer.
      * @return string
      */
-    private static function buildPaymentDetailsTable(?OrderModel $order, array $payment): string
+    private static function buildPaymentDetailsTable(?OrderModel $order, array $payment, bool $forCustomer = false): string
     {
         $amount   = (float) ($payment['amount'] ?? ($order?->amount_due_now ?? $order?->total_amount ?? 0));
         $dueLater = (float) ($order?->amount_due_later ?? 0);
 
         if (self::isPaymentSettled($order, $payment)) {
-            $rows = self::paymentRow(
+            $rows = self::priceBreakdownRows($order, $forCustomer) . self::paymentRow(
                 __('Transaction ID:', 'rox-appointment-booking'),
                 (string) ($payment['transaction_id'] ?? 'N/A')
             ) . self::paymentRow(
@@ -621,7 +624,7 @@ class EmailPlaceholderResolver
             return '<table style="border-collapse: collapse; width: 100%;">' . $rows . '</table>';
         }
 
-        $rows   = '';
+        $rows   = self::priceBreakdownRows($order, $forCustomer);
         $method = self::paymentMethodLabel($order, $payment);
 
         if ($method !== '') {
@@ -643,6 +646,90 @@ class EmailPlaceholderResolver
         }
 
         return '<table style="border-collapse: collapse; width: 100%;">' . $rows . '</table>';
+    }
+
+    /**
+     * The order's price breakdown rows: each service, its price adjustments, its add-ons, the coupon and the total.
+     *
+     * @param OrderModel|null $order Order model.
+     * @param bool $forCustomer Whether the e-mail goes to the customer.
+     * @return string
+     */
+    private static function priceBreakdownRows(?OrderModel $order, bool $forCustomer = false): string
+    {
+        if (!$order) {
+            return '';
+        }
+
+        $extraServiceModel = '\\RoxAppointmentBookingPro\\Modules\\ExtraService\\Data\\ExtraServiceModel';
+        $rows              = '';
+
+        foreach ($order->getBookingIds() as $appointmentId) {
+            $appointment = AppointmentModel::find($appointmentId);
+            if (!$appointment) {
+                continue;
+            }
+
+            $service = $appointment->service_id ? ServiceModel::find((int) $appointment->service_id) : null;
+
+            // A customer gets the charged price, plus one labelled line only when that is switched on.
+            if ($forCustomer) {
+                $customerLine = ServicePrice::customerAdjustmentLine($appointment, $service);
+                $lines        = $customerLine ? [$customerLine] : [];
+            } else {
+                $lines = ServicePrice::adjustmentLines($appointment, $service);
+            }
+
+            $rows .= self::paymentRow(
+                $service ? (string) $service->title : __('Service', 'rox-appointment-booking'),
+                self::formatAmount(
+                    $order,
+                    empty($lines) ? ServicePrice::forAppointment($appointment, $service) : ServicePrice::basePriceFor($appointment, $service)
+                )
+            );
+
+            foreach ($lines as $line) {
+                $rows .= self::paymentRow(
+                    $forCustomer
+                        ? $line['title']
+                        : ($line['title'] !== ''
+                            /* translators: %s: pricing rule name */
+                            ? sprintf(__('Price adjustment (%s)', 'rox-appointment-booking'), $line['title'])
+                            : __('Price adjustment', 'rox-appointment-booking')),
+                    ($line['amount'] < 0 ? '-' : '+') . self::formatAmount($order, abs($line['amount']))
+                );
+            }
+
+            $extraServiceIds = $appointment->extra_services ?? [];
+            if (!empty($extraServiceIds) && is_array($extraServiceIds) && class_exists($extraServiceModel)) {
+                foreach ($extraServiceIds as $extraId) {
+                    $extraService = $extraServiceModel::find(intval($extraId));
+                    if ($extraService) {
+                        $rows .= self::paymentRow((string) $extraService->title, self::formatAmount($order, (float) $extraService->price));
+                    }
+                }
+            }
+        }
+
+        if ($rows === '') {
+            return '';
+        }
+
+        $discount = (float) ($order->discount_amount ?? 0);
+        if ($discount > 0) {
+            $rows .= self::paymentRow(
+                !empty($order->coupon_code)
+                    /* translators: %s: coupon code */
+                    ? sprintf(__('Coupon (%s)', 'rox-appointment-booking'), (string) $order->coupon_code)
+                    : __('Discount', 'rox-appointment-booking'),
+                '-' . self::formatAmount($order, $discount)
+            );
+        }
+
+        return $rows . self::paymentRow(
+            __('Total:', 'rox-appointment-booking'),
+            self::formatAmount($order, (float) ($order->total_amount ?? 0))
+        );
     }
 
     /**

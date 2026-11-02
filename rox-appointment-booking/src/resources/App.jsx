@@ -62,7 +62,8 @@ const themeConfig = {
       colorPrimaryHover: "rgb(53,96,251)",
       colorPrimaryBorder: "rgb(34, 113, 177)",
       colorText: "rgb(53,96,251)",
-      colorTextTertiary: "rgba(0,0,0,0.25)"
+      colorTextTertiary: "rgba(0,0,0,0.25)",
+      colorTextQuaternary: "rgb(209,211,218)"
     },
     Drawer: {
       zIndexPopup: 99999,

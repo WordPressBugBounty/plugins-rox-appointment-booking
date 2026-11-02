@@ -182,10 +182,7 @@ class EmailService
             $context
         );
 
-        // A Pro-only e-mail never sends without a Pro licence, whatever the
-        // stored switch or a third-party filter says. Checked last so nothing
-        // can re-enable it.
-        return $enabled && !EmailTemplateRegistry::isProLocked($eventKey);
+        return $enabled;
     }
 
     /**

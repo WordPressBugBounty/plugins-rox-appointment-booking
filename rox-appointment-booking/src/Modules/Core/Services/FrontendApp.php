@@ -14,6 +14,9 @@
 namespace RoxAppointmentBooking\Modules\Core\Services;
 
 use RoxAppointmentBooking\Supports\Assets;
+use RoxAppointmentBooking\Supports\BookingPanel\PanelSize;
+use RoxAppointmentBooking\Supports\Color;
+use RoxAppointmentBooking\Supports\FontFamily;
 use RoxAppointmentBooking\Supports\PanelStyle;
 
 if (! defined('ABSPATH')) exit; // Exit if accessed directly
@@ -193,13 +196,68 @@ class FrontendApp
             // Which panel design to render — `style-1` / `style-2`. Anything
             // else falls back to the default, the same as every other surface.
             'style' => PanelStyle::DEFAULT_STYLE,
+            // Panel appearance, mirroring the block's controls. Empty keeps
+            // the design's own look.
+            'accent_color' => '',
+            'background_color' => '',
+            'show_background' => '',
+            'font_family' => '',
+            // Panel size and position on desktop. Empty keeps the design's own.
+            'width' => '',
+            'height' => '',
+            'align' => '',
         ], $atts, 'rox_appointment_booking');
 
         $style_variant = PanelStyle::sanitize($atts['style']);
 
+        $accent_color     = Color::sanitize(trim((string) $atts['accent_color']));
+        $background_color = Color::sanitize(trim((string) $atts['background_color']));
+        $width            = PanelSize::width($atts['width']);
+        $height           = PanelSize::height($atts['height']);
+        $align            = PanelSize::align($atts['align']);
+
+        // A key from the FontFamily list, resolved to its CSS stack; the web
+        // font is queued here because only now is the choice known.
+        $font_key = trim((string) $atts['font_family']);
+        FontFamily::enqueue($font_key);
+        $font_family = FontFamily::stack($font_key);
+
+        // Left out, the design's own default decides whether the frame is
+        // drawn — except that asking for a frame colour asks for the frame.
+        $show_background = trim((string) $atts['show_background']);
+        if ($show_background !== '') {
+            $show_background = filter_var($show_background, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false';
+        } elseif ($background_color !== '') {
+            $show_background = 'true';
+        }
+
+        // The stylesheet reads these off the mount node as custom properties.
+        $panel_style = implode(';', array_filter([
+            $accent_color !== '' ? '--rox-accent:' . $accent_color : '',
+            $width !== '' ? '--rox-panel-width:' . $width : '',
+            $height !== '' ? '--rox-panel-height:' . $height : '',
+        ]));
+
+        // Only the attributes that were set are printed, so a plain shortcode
+        // renders the same node it always has.
+        $extra_attributes = '';
+        foreach ([
+            'style' => $panel_style,
+            'data-show-background' => $show_background,
+            'data-background-color' => $background_color,
+            'data-font-family' => $font_family,
+            'data-panel-width' => $width,
+            'data-panel-height' => $height,
+            'data-panel-align' => $align,
+        ] as $name => $value) {
+            if ($value !== '') {
+                $extra_attributes .= ' ' . $name . '="' . esc_attr($value) . '"';
+            }
+        }
+
         ob_start();
         ?>
-        <div class="rox-appointment-booking-frontend-root" data-instance="<?php echo esc_attr('sc-' . $instance_count); ?>" data-type="<?php echo esc_attr($atts['type']); ?>" data-style-variant="<?php echo esc_attr($style_variant); ?>"></div>
+        <div class="rox-appointment-booking-frontend-root" data-instance="<?php echo esc_attr('sc-' . $instance_count); ?>" data-type="<?php echo esc_attr($atts['type']); ?>" data-style-variant="<?php echo esc_attr($style_variant); ?>"<?php echo $extra_attributes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- each value is escaped above. ?>></div>
         <?php
         return ob_get_clean();
     }

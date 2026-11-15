@@ -10,6 +10,7 @@ use RoxAppointmentBooking\Modules\Category\Data\CategoryModel;
 use RoxAppointmentBooking\Modules\Customer\Data\CustomerModel;
 use RoxAppointmentBooking\Modules\Order\Data\OrderModel;
 use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
+use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 use RoxAppointmentBookingPro\Modules\Location\Data\LocationModel;
@@ -281,9 +282,9 @@ class EmailPlaceholderResolver
         $onReaderClock = $readerZone === '' ? null : self::readOnZone($first, $readerZone);
 
         return [
-            '{service_name}'           => $service ? (string) $service->title : '',
-            '{category_name}'          => $category ? (string) $category->title : '',
-            '{location_name}'          => $location ? (string) $location->title : '',
+            '{service_name}'           => $service ? rox_appointment_booking_translate('service', $service->getID(), 'title', (string) $service->title) : '',
+            '{category_name}'          => $category ? rox_appointment_booking_translate('category', $category->getID(), 'title', (string) $category->title) : '',
+            '{location_name}'          => $location ? rox_appointment_booking_translate('location', $location->getID(), 'title', (string) $location->title) : '',
             // The appointment itself, read on the reader's clock when they have
             // one. A time on offer may have read longer — the service's "Show
             // buffer time in the slot's time" runs the times together so no gap
@@ -544,10 +545,10 @@ class EmailPlaceholderResolver
                 '<td style="padding: 8px; border: 1px solid #ddd;">%s</td>' .
                 '%s' .
                 '</tr>',
-                $service ? $service->title : 'N/A',
-                $category ? $category->title : 'N/A',
+                $service ? rox_appointment_booking_translate('service', $service->getID(), 'title', (string) $service->title) : 'N/A',
+                $category ? rox_appointment_booking_translate('category', $category->getID(), 'title', (string) $category->title) : 'N/A',
                 $agent ? $agent->getFullName() : 'N/A',
-                $location ? $location->title : 'N/A',
+                $location ? rox_appointment_booking_translate('location', $location->getID(), 'title', (string) $location->title) : 'N/A',
                 $onReaderClock ? $onReaderClock['start']->format('Y-m-d') : ($appointment->date ?? 'N/A'),
                 $onReaderClock
                     ? $onReaderClock['start']->format(rox_appointment_booking_time_format()) . ' - ' . $onReaderClock['end']->format(rox_appointment_booking_time_format())
@@ -672,7 +673,12 @@ class EmailPlaceholderResolver
 
             $service = $appointment->service_id ? ServiceModel::find((int) $appointment->service_id) : null;
 
-            // A customer gets the charged price, plus one labelled line only when that is switched on.
+            $attendees    = max(1, (int) ($appointment->total_attendees ?? 1));
+            $purchaseDetails = $appointment->purchase_details;
+            $hasSnapshot = is_array($purchaseDetails) && isset($purchaseDetails['service_line_total']);
+
+            $lineNote = $hasSnapshot ? ($purchaseDetails['service_line_note'] ?? '') : '';
+
             if ($forCustomer) {
                 $customerLine = ServicePrice::customerAdjustmentLine($appointment, $service);
                 $lines        = $customerLine ? [$customerLine] : [];
@@ -680,13 +686,31 @@ class EmailPlaceholderResolver
                 $lines = ServicePrice::adjustmentLines($appointment, $service);
             }
 
-            $rows .= self::paymentRow(
-                $service ? (string) $service->title : __('Service', 'rox-appointment-booking'),
-                self::formatAmount(
-                    $order,
-                    empty($lines) ? ServicePrice::forAppointment($appointment, $service) : ServicePrice::basePriceFor($appointment, $service)
-                )
-            );
+            if ($hasSnapshot) {
+                $serviceLinePrice = (float) $purchaseDetails['service_line_total'];
+                $serviceLabel = $service ? rox_appointment_booking_translate('service', $service->getID(), 'title', (string) $service->title) : __('Service', 'rox-appointment-booking');
+                if ($lineNote !== '') {
+                    $serviceLabel .= '<br><span style="font-size:12px;color:#6b7280;">'
+                        . esc_html($lineNote) . '</span>';
+                }
+                $rows .= self::paymentRow($serviceLabel, self::formatAmount($order, $serviceLinePrice));
+            } else {
+                $unitPrice = ServicePrice::forAppointment($appointment, $service);
+                $serviceLinePrice = ServiceService::attendeeServiceTotal($unitPrice, $service, $attendees, ['source' => 'email']);
+                $serviceLabel = $service ? rox_appointment_booking_translate('service', $service->getID(), 'title', (string) $service->title) : __('Service', 'rox-appointment-booking');
+                $showsAdjustedTotal = abs($serviceLinePrice - $unitPrice) > 0.001;
+                if ($showsAdjustedTotal) {
+                    $rows .= self::paymentRow($serviceLabel, self::formatAmount($order, $serviceLinePrice));
+                } else {
+                    $rows .= self::paymentRow(
+                        $serviceLabel,
+                        self::formatAmount(
+                            $order,
+                            empty($lines) ? $unitPrice : ServicePrice::basePriceFor($appointment, $service)
+                        )
+                    );
+                }
+            }
 
             foreach ($lines as $line) {
                 $rows .= self::paymentRow(
@@ -705,7 +729,7 @@ class EmailPlaceholderResolver
                 foreach ($extraServiceIds as $extraId) {
                     $extraService = $extraServiceModel::find(intval($extraId));
                     if ($extraService) {
-                        $rows .= self::paymentRow((string) $extraService->title, self::formatAmount($order, (float) $extraService->price));
+                        $rows .= self::paymentRow(rox_appointment_booking_translate('extra_service', $extraService->getID(), 'title', (string) $extraService->title), self::formatAmount($order, (float) $extraService->price));
                     }
                 }
             }

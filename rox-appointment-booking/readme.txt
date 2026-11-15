@@ -4,7 +4,7 @@ Tags: booking, reservation, appointments, calendar, WooCommerce appointments
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
 
@@ -136,6 +136,7 @@ Agents never see the main WordPress dashboard, other agents' bookings, customer 
 **✅ Notification Panel** - Administrator dashboard for all system notifications    
     
 **✅ AI Assistant Access (MCP)** - Let Claude, Cursor or VS Code Copilot read and manage bookings, with read, edit and delete switches
+**✅ AI Booking Assistant (Pro)** - An optional chat on your website that answers from your real services, prices and open times, using your own Anthropic, OpenAI or Google Gemini API key
 
 
 ### 📅 Advanced Calendar View
@@ -279,6 +280,16 @@ After activation, you can configure the plugin settings from the WordPress admin
 
 
 == Changelog ==
+Version: 1.3.4 // 2026-11-15
+* Added: Booking panel shortcode attributes for colour, font, frame, width, height and alignment.
+* Added: Developer filter to price a service by its number of attendees.
+* Fixed: A service with a duplicate title could not be saved, even when its title was unchanged.
+* Fixed: On multilingual sites, e-mails to a customer in another language showed service and category names in the default language.
+* Fixed: WPML translation issue in booking emails.
+* Fixed: Order status could not be changed from the Edit Order panel on the free version.
+* Fixed: The order status list showed appointment statuses, and appointments created or edited by an admin wrote their status into the order.
+* Fixed: Order status changing issue.
+
 Version: 1.3.3 // 2026-11-02
 * Added: Developer filter to adjust a service's price by the date and time it is booked.
 * Added: Price adjustments are shown as their own line in the appointment and order views. Customers see only the adjusted price, unless a developer filter shows them the line under its own label.
@@ -641,6 +652,9 @@ Yes (Pro). Turn on the WooCommerce Payment Gateway under Settings > Payments. Cu
 
 = Is customer data stored on my own server? =
 Yes. All booking and customer data is stored in your WordPress database. No data is sent to external servers except for payment processing via Stripe and map services via OpenStreetMap. If you turn on AI Assistant Access (MCP) and connect an AI client, that client can read your booking data and its AI provider processes it.
+
+= Can visitors chat with an AI assistant on my site? =
+Yes (Pro). Turn on the AI Booking Assistant under Settings > AI Assistant and add your own Anthropic, OpenAI or Google Gemini API key. The provider bills you for what it uses, and you can cap the number of messages. The assistant answers from your real services, prices and open times. Visitors can confirm a booking right in the chat with Pay Later, or finish on your booking page when a booking needs online payment. The AI itself never books, changes or cancels anything; only the visitor's own click on Confirm booking does.
 
 = Can I customize the booking form fields? =
 Yes. The plugin supports custom fields so you can collect specific information from customers during the booking process, such as special requests, notes, or preferences.

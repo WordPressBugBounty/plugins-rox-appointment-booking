@@ -423,6 +423,10 @@ class AppointmentService
                 ['agent_id' => $agent_id, 'location_id' => $appointmentData['location_id'] ?? null, 'source' => 'panel']
             ));
 
+            $unitPrice    = (float) ($price_columns['service_price'] ?? $service->price ?? 0);
+            $serviceTotal = ServiceService::attendeeServiceTotal($unitPrice, $service, $total_attendees, ['source' => 'frontend']);
+            $snapshot     = ServiceService::serviceLineSnapshot([], $service, $total_attendees, $serviceTotal);
+
             $validated[] = [
                 'date' => $appointmentData['date'],
                 'start_time' => $full_start_time,
@@ -441,6 +445,7 @@ class AppointmentService
                     'status' => rox_appointment_booking_general_settings('default_appointment_status', 'pending'),
                     'payment_status' => rox_appointment_booking_payment_settings('default_payment_status', 'unpaid'),
                     'total_attendees' => $total_attendees,
+                    'purchase_details' => !empty($snapshot) ? $snapshot : null,
                     // Buffer time (Pro): the snapshot and the stretch of
                     // schedule this booking blocks, or no keys at all when the
                     // Pro plugin — which owns those columns — is not there.
@@ -623,8 +628,20 @@ class AppointmentService
      */
     public function calculateAppointmentLineTotal(AppointmentModel $appointment): float
     {
-        // The price the booking was made at, not today's service price.
-        $lineTotal = ServicePrice::forAppointment($appointment);
+        $attendees = max(1, (int) ($appointment->total_attendees ?? 1));
+        $service   = !empty($appointment->service_id)
+            ? ServiceModel::find((int) $appointment->service_id)
+            : null;
+
+        $purchaseDetails = $appointment->purchase_details;
+        $hasSnapshot = is_array($purchaseDetails) && isset($purchaseDetails['service_line_total']);
+
+        if ($hasSnapshot) {
+            $lineTotal = (float) $purchaseDetails['service_line_total'];
+        } else {
+            $unitPrice = ServicePrice::forAppointment($appointment, $service);
+            $lineTotal = ServiceService::attendeeServiceTotal($unitPrice, $service, $attendees, ['source' => 'frontend']);
+        }
 
         $extraServiceIds = $appointment->extra_services ?? [];
         if (!empty($extraServiceIds) && is_array($extraServiceIds) && class_exists('\\RoxAppointmentBookingPro\\Modules\\ExtraService\\Data\\ExtraServiceModel')) {

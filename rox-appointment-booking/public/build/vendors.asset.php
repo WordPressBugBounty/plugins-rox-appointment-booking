@@ -1,1 +1,1 @@
-<?php return array('dependencies' => array(), 'version' => 'b47968cb4e7bb1ba7ef4', 'handle' => 'undefined-vendors');
+<?php return array('dependencies' => array(), 'version' => '8e273b5ef3bb5ecc37da', 'handle' => 'undefined-vendors');

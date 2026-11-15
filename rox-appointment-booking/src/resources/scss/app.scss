@@ -5073,7 +5073,22 @@
   }
 }
 
-/* Pro Features Modal — hover state only; all layout is inline in the component */
+/* Pro Features Modal — hover state and the list's columns; the rest of the layout is inline in the component */
+.pro-features-modal__list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: repeat(6, auto);
+  gap: 12px;
+
+  // The modal narrows with the screen; one column before the labels start wrapping.
+  @media (max-width: 660px) {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+}
+
 .pro-features-modal__btn {
 
   // Flat CTA. antd ships a shadow on `.ant-btn` and swaps in another on

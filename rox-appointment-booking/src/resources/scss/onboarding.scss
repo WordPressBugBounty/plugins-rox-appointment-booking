@@ -876,7 +876,7 @@
 }
 
 .upgrade-modal-features-header {
-  width: 460px;
+  width: 100%;
 }
 
 .upgrade-modal-features-title {
@@ -895,9 +895,18 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-rows: repeat(6, auto);
+  gap: 4px 12px;
+
+  // The modal narrows with the screen; one column before the labels start wrapping.
+  @media (max-width: 660px) {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
 
   li {
     display: flex;
@@ -911,12 +920,16 @@
     padding: 4px 0;
     position: relative;
     line-height: 1;
+
+    svg {
+      flex-shrink: 0;
+    }
   }
 }
 
 .upgrade-modal-button {
   height: 40px;
-  width: 460px;
+  width: 100%;
   border: none;
   border-radius: 6px;
   color: #151720;

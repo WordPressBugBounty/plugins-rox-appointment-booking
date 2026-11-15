@@ -179,6 +179,15 @@ class SaveAppointment extends AbstractREST
 
                 $sanitizedData = array_merge($sanitizedData, $this->priceColumns($sanitizedData));
 
+                $bookingService = !empty($sanitizedData['service_id']) ? ServiceModel::find((int) $sanitizedData['service_id']) : null;
+                $bookingAttendees = max(1, (int) ($sanitizedData['total_attendees'] ?? 1));
+                $unitPrice    = (float) ($sanitizedData['service_price'] ?? ($bookingService->price ?? 0));
+                $serviceTotal = $bookingService ? ServiceService::attendeeServiceTotal($unitPrice, $bookingService, $bookingAttendees, ['source' => 'admin']) : $unitPrice;
+                $snapshot     = $bookingService ? ServiceService::serviceLineSnapshot([], $bookingService, $bookingAttendees, $serviceTotal) : [];
+                if (!empty($snapshot)) {
+                    $sanitizedData['purchase_details'] = $snapshot;
+                }
+
                 $result = $model->create($sanitizedData);
 
                 if (!$result || !isset($result->id)) {
@@ -759,9 +768,8 @@ class SaveAppointment extends AbstractREST
             ? $appointmentData['payment_status']
             : rox_appointment_booking_payment_settings('default_payment_status', 'unpaid');
 
-        $orderStatus = !empty($appointmentData['status'])
-            ? $appointmentData['status']
-            : rox_appointment_booking_general_settings('default_order_status', 'pending_payment');
+        $orderStatus = $this->orderStatusFromAppointment((string) ($appointmentData['status'] ?? ''))
+            ?? rox_appointment_booking_general_settings('default_order_status', 'pending_payment');
 
         $orderData = [
             'customer_id' => $appointmentData['customer_id'],
@@ -875,17 +883,36 @@ class SaveAppointment extends AbstractREST
      * Syncs order status for the related order row.
      *
      * @param int $appointmentId
-     * @param string $orderStatus
+     * @param string $appointmentStatus
      * @return void
      */
-    private function syncRelatedOrderStatus(int $appointmentId, string $orderStatus): void
+    private function syncRelatedOrderStatus(int $appointmentId, string $appointmentStatus): void
     {
+        // Only statuses both lists share (cancelled, completed) carry over to the order.
+        $orderStatus = $this->orderStatusFromAppointment($appointmentStatus);
+        if ($orderStatus === null) {
+            return;
+        }
+
         $order = OrderModel::where('booking_ids', 'LIKE', '%"' . $appointmentId . '"%')->first();
         if (!$order) {
             return;
         }
 
         $order->update(['order_status' => $orderStatus]);
+    }
+
+    /**
+     * Return the appointment status if it is also an order status, else null.
+     *
+     * @param string $appointmentStatus
+     * @return string|null
+     */
+    private function orderStatusFromAppointment(string $appointmentStatus): ?string
+    {
+        $orderStatuses = array_column(rox_appointment_booking_order_statuses(), 'value');
+
+        return in_array($appointmentStatus, $orderStatuses, true) ? $appointmentStatus : null;
     }
 
     /**
@@ -916,13 +943,10 @@ class SaveAppointment extends AbstractREST
         }
 
         $totalAttendees = max(1, (int) ($appointmentData['total_attendees'] ?? 1));
+        $unitPrice      = (float) ($service->price ?? 0);
+        $serviceTotal   = ServiceService::attendeeServiceTotal($unitPrice, $service, $totalAttendees, ['source' => 'admin']);
 
-        // The booking's recorded price, or the live one for a row that has none.
-        $unitPrice = isset($appointmentData['service_price']) && $appointmentData['service_price'] !== ''
-            ? (float) $appointmentData['service_price']
-            : (float) ($service->price ?? 0);
-
-        return round($unitPrice * $totalAttendees + $extraServicesTotal, 2);
+        return round($serviceTotal + $extraServicesTotal, 2);
     }
 
     /**

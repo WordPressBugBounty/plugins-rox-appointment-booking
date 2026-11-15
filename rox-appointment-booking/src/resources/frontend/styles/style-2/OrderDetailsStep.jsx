@@ -16,6 +16,7 @@ import { __, sprintf } from "@wordpress/i18n";
 import { sanitize } from "../../../components/common/Sanitize.js";
 import { panelText } from "../../../lib/panelContent.js";
 import { formatPrice, formatPriceChange, priceAdjustmentDelta, priceAdjustmentNote, priceValue } from "../../../lib/price.js";
+import { calculateAttendeePrice, attendeePriceNote } from "../../../lib/attendeePrice.js";
 import { formatTimeOfDay } from "../../../lib/locale.js";
 import { useBookingStore } from "../../../redux/booking-store-context.js";
 
@@ -173,21 +174,39 @@ const OrderDetailsStep = ({
 										booking.service.duration,
 									),
 								)}
-							{!booking.service?.hide_price_booking_panel &&
-								row(
-									__("Price", "rox-appointment-booking"),
-									// The normal price; an adjustment is listed as its own +/- line below.
-									formatPrice(
-										priceAdjustmentDelta(booking.service) !== 0 ? booking.service.base_price : booking.service?.price,
-										currencySymbol,
-									),
-								)}
-							{!booking.service?.hide_price_booking_panel &&
-								priceAdjustmentDelta(booking.service) !== 0 &&
-								row(
-									priceAdjustmentNote(booking.service) || __("Price adjustment", "rox-appointment-booking"),
-									formatPriceChange(priceAdjustmentDelta(booking.service), currencySymbol),
-								)}
+							{!booking.service?.hide_price_booking_panel && (() => {
+								const serviceTotal = calculateAttendeePrice(booking.service, booking.attendees);
+								const note = attendeePriceNote(booking.service, booking.attendees, currencySymbol);
+								const isAdjusted = Math.abs(serviceTotal - priceValue(booking.service?.price)) > 0.001;
+								const displayPrice = isAdjusted
+									? serviceTotal
+									: (priceAdjustmentDelta(booking.service) !== 0 ? booking.service.base_price : booking.service?.price);
+								return (
+									<>
+										<div className="rbs1-order__row">
+											<span className="rbs1-order__label">
+												{__("Price", "rox-appointment-booking")}
+											</span>
+											<span className="rbs1-order__value">
+												{formatPrice(displayPrice, currencySymbol)}
+											</span>
+										</div>
+										{note && (
+											<div className="rbs1-order__group-note" style={{ marginTop: -4 }}>
+												{note}
+											</div>
+										)}
+										{priceAdjustmentDelta(booking.service) !== 0 && (
+											<div className="rbs1-order__row">
+												<span className="rbs1-order__label">
+													{priceAdjustmentNote(booking.service) || __("Price adjustment", "rox-appointment-booking")}
+												</span>
+												<span className="rbs1-order__value">{formatPriceChange(priceAdjustmentDelta(booking.service), currencySymbol)}</span>
+											</div>
+										)}
+									</>
+								);
+							})()}
 						</div>
 					</div>
 

@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "@wordpress/element";
+import { useSelect } from "@wordpress/data";
 import { __, sprintf } from "@wordpress/i18n";
 import { BookingStoreProvider } from "../../../redux/booking-store-context.js";
 import { useBookingEngine } from "../../../components/BookingService/engine/useBookingEngine.js";
@@ -143,6 +144,11 @@ const Style2Panel = ({
 		handleBookingSubmit,
 		isSubmittingBooking,
 	} = engine;
+
+	const content = useSelect(
+		(select) => select(storeContext.store).getContent(),
+		[storeContext.store],
+	);
 
 	// What the step list shows. Longer than the flow the engine actually runs:
 	// a site with one location (or one category) has that step resolved for the
@@ -707,6 +713,8 @@ const Style2Panel = ({
 										: null
 								}
 								total={bookingProcess[0]?.attendees || 1}
+								service={selectedService}
+								currencySymbol={content.currencySymbol || "$"}
 								onChange={handleAttendeesChange}
 								onConfirm={handleAttendeesConfirm}
 								onClose={handleAttendeesClose}

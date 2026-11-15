@@ -221,21 +221,35 @@ class SaveService extends AbstractREST
 
         // Check for duplicate title (only when a title was actually submitted —
         // e.g. the Services list status toggle only sends `{ status }`).
+        // On an update, skip the check when the title hasn't changed — the
+        // service already lives with that name, so re-saving it is not a
+        // conflict even if another service shares the same title (legacy
+        // duplicates created before this check existed).
         if (isset($params['title'])) {
-            $existing = ServiceModel::query()
-                ->where('title', $params['title'])
-                ->when($id, function($q) use ($id) {
-                    $q->where('id', '!=', $id);
-                })
-                ->first();
+            $titleChanged = true;
+            if ($id) {
+                $current = ServiceModel::find($id);
+                if ($current && $current->title === $params['title']) {
+                    $titleChanged = false;
+                }
+            }
 
-            if ($existing) {
-                return rox_appointment_booking_rest_response(
-                    data : null,
-                    code : 400,
-                    message : esc_html__('A service with this title already exists', 'rox-appointment-booking'),
-                    headers : ['status' => 400]
-                );
+            if ($titleChanged) {
+                $existing = ServiceModel::query()
+                    ->where('title', $params['title'])
+                    ->when($id, function($q) use ($id) {
+                        $q->where('id', '!=', $id);
+                    })
+                    ->first();
+
+                if ($existing) {
+                    return rox_appointment_booking_rest_response(
+                        data : null,
+                        code : 400,
+                        message : esc_html__('A service with this title already exists', 'rox-appointment-booking'),
+                        headers : ['status' => 400]
+                    );
+                }
             }
         }
 

@@ -120,16 +120,27 @@ class ServiceService
             throw new \Exception(esc_html__('Status must be either active or inactive', 'rox-appointment-booking'));
         }
 
-        // Check for duplicate title
-        $existing = ServiceModel::query()
-            ->where('title', $data['title'])
-            ->when($id, function($q) use ($id) {
-                $q->where('id', '!=', $id);
-            })
-            ->first();
+        // Check for duplicate title — skip when the title hasn't changed on an
+        // update, so legacy duplicates can still be saved without renaming.
+        $titleChanged = true;
+        if ($id) {
+            $current = ServiceModel::find($id);
+            if ($current && $current->title === $data['title']) {
+                $titleChanged = false;
+            }
+        }
 
-        if ($existing) {
-            throw new \Exception(esc_html__('A service with this title already exists', 'rox-appointment-booking'));
+        if ($titleChanged) {
+            $existing = ServiceModel::query()
+                ->where('title', $data['title'])
+                ->when($id, function($q) use ($id) {
+                    $q->where('id', '!=', $id);
+                })
+                ->first();
+
+            if ($existing) {
+                throw new \Exception(esc_html__('A service with this title already exists', 'rox-appointment-booking'));
+            }
         }
 
         $service = $id ? ServiceModel::find($id) : new ServiceModel();
@@ -802,6 +813,69 @@ class ServiceService
 
         return $max > 0 ? $max : 1;
     }
+
+    // ------------------------------------------------------------------
+    //  Attendee pricing — neutral hooks for per-attendee price adjustment
+    // ------------------------------------------------------------------
+
+    /**
+     * The service total adjusted for attendee count.
+     *
+     * Without an add-on answering the filter, returns the unit price unchanged
+     * (flat pricing). Pro supplies the formulas (multiply, per-extra-guest,
+     * tiered) through the filter.
+     *
+     * @param float             $unitPrice      Unit price (from ServicePrice or service row).
+     * @param ServiceModel|null $service        Service being priced.
+     * @param int               $totalAttendees Total headcount (>= 1).
+     * @param array             $context        Extra context ('source' => 'frontend'|'admin'|'view').
+     * @return float
+     */
+    public static function attendeeServiceTotal(
+        float $unitPrice,
+        ?ServiceModel $service,
+        int $totalAttendees,
+        array $context = []
+    ): float {
+        return (float) apply_filters(
+            'rox_appointment_booking_attendee_service_total',
+            $unitPrice,
+            $service,
+            $totalAttendees,
+            $context
+        );
+    }
+
+    /**
+     * Let an add-on merge a pricing snapshot into purchase_details at booking time.
+     *
+     * Returns the purchase_details array with any add-on keys merged in.
+     * Without an add-on, returns the input unchanged.
+     *
+     * @param array             $purchaseDetails Existing purchase_details (may be empty).
+     * @param ServiceModel|null $service         Service being booked.
+     * @param int               $totalAttendees  Total headcount (>= 1).
+     * @param float             $serviceTotal    The attendee-adjusted total that was charged.
+     * @return array
+     */
+    public static function serviceLineSnapshot(
+        array $purchaseDetails,
+        ?ServiceModel $service,
+        int $totalAttendees,
+        float $serviceTotal
+    ): array {
+        return (array) apply_filters(
+            'rox_appointment_booking_service_line_snapshot',
+            $purchaseDetails,
+            $service,
+            $totalAttendees,
+            $serviceTotal
+        );
+    }
+
+    // ------------------------------------------------------------------
+    //  Buffer time
+    // ------------------------------------------------------------------
 
     /**
      * Whether this service uses buffer time at all (the service's Settings tab

@@ -1,1 +1,1 @@
-<?php return array('dependencies' => array('react', 'react-dom', 'react-jsx-runtime', 'wp-api-fetch', 'wp-i18n'), 'version' => '078bd79df3494878fd16', 'handle' => 'undefined-customer-panel/app');
+<?php return array('dependencies' => array('react', 'react-dom', 'react-jsx-runtime', 'wp-api-fetch', 'wp-i18n'), 'version' => '8f19b2bfadfbbc0d7d4e', 'handle' => 'undefined-customer-panel/app');

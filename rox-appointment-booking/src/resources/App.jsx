@@ -13,6 +13,7 @@ import { NotificationProvider } from "./contexts/NotificationContext.jsx";
 import { getSidebarConfig } from "./config/sidebar.js";
 import { exposeHookApi } from "./config/hooks.js";
 import { exposeSlotApi } from "./app/slots.jsx";
+import { exposeModules } from "./app/modules.js";
 
 // Publish the namespaced hook + slot APIs on `window` as early as possible so
 // add-ons can register config filters and slot fills before the admin shell
@@ -20,6 +21,7 @@ import { exposeSlotApi } from "./app/slots.jsx";
 // add-on shares one instance regardless of load order.
 exposeHookApi();
 exposeSlotApi();
+exposeModules();
 
 const themeConfig = {
   token: {

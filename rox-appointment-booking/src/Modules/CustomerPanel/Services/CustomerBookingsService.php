@@ -4,6 +4,7 @@ namespace RoxAppointmentBooking\Modules\CustomerPanel\Services;
 
 use RoxAppointmentBooking\Modules\Agent\Services\AgentService;
 use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
+use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 
 use RoxAppointmentBooking\Modules\Order\Data\OrderModel;
 use RoxAppointmentBooking\Modules\Appointment\Data\AppointmentModel;
@@ -483,7 +484,20 @@ class CustomerBookingsService
      */
     private function appointmentLineTotal(array $appt, ?ServiceModel $service): float
     {
-        $lineTotal = \RoxAppointmentBooking\Supports\Pricing\ServicePrice::forAppointment((object) $appt, $service);
+        $attendees = max(1, (int) ($appt['total_attendees'] ?? 1));
+
+        $purchaseDetails = $appt['purchase_details'] ?? null;
+        if (is_string($purchaseDetails)) {
+            $purchaseDetails = json_decode($purchaseDetails, true);
+        }
+        $hasSnapshot = is_array($purchaseDetails) && isset($purchaseDetails['service_line_total']);
+
+        if ($hasSnapshot) {
+            $lineTotal = (float) $purchaseDetails['service_line_total'];
+        } else {
+            $unitPrice = \RoxAppointmentBooking\Supports\Pricing\ServicePrice::forAppointment((object) $appt, $service);
+            $lineTotal = ServiceService::attendeeServiceTotal($unitPrice, $service, $attendees, ['source' => 'customer-panel']);
+        }
 
         $extraServiceIds = $appt['extra_services'] ?? [];
         if (!empty($extraServiceIds) && is_array($extraServiceIds) && class_exists('\\RoxAppointmentBookingPro\\Modules\\ExtraService\\Data\\ExtraServiceModel')) {

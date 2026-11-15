@@ -15,6 +15,7 @@ use RoxAppointmentBooking\Modules\Service\Data\ServiceModel;
 use RoxAppointmentBooking\Modules\Appointment\Data\AppointmentModel;
 use RoxAppointmentBooking\Modules\Agent\Data\AgentModel;
 use RoxAppointmentBooking\Modules\Payment\Data\PaymentModel;
+use RoxAppointmentBooking\Modules\Service\Services\ServiceService;
 use RoxAppointmentBooking\Supports\Pricing\ServicePrice;
 
 /**
@@ -301,32 +302,47 @@ class GetOrder extends AbstractREST
             }
 
             $services = [];
+            $service = !empty($appointment->service_id) ? ServiceModel::find($appointment->service_id) : null;
 
             // Main service line.
             $serviceDurationMinutes = 0;
-            if (!empty($appointment->service_id)) {
-                $service = ServiceModel::find($appointment->service_id);
-                if ($service) {
-                    $serviceDurationMinutes = (int) ($service->duration ?? 0);
-                    $servicePrice = ServicePrice::forAppointment($appointment, $service);
-                    $services[] = [
-                        'title' => $service->title ?? '',
-                        'type' => 'main',
-                        'duration' => $service->getFormattedDuration(),
-                        'duration_minutes' => $serviceDurationMinutes,
-                        'price' => $servicePrice,
-                        'price_formatted' => $currencySymbol . number_format($servicePrice, 2, '.', ''),
-                    ];
-                    // The price before any adjustment, then each adjustment as its own +/- line;
-                    // together they add up to what the booking was charged.
-                    $basePrice = ServicePrice::basePriceFor($appointment, $service);
-                    $priceItems[] = [
-                        'title' => $service->title ?? '',
-                        'type' => 'main',
-                        'price' => $basePrice,
-                        'price_formatted' => $currencySymbol . number_format($basePrice, 2, '.', ''),
-                    ];
+            if ($service) {
+                $serviceDurationMinutes = (int) ($service->duration ?? 0);
+                $attendees = max(1, (int) ($appointment->total_attendees ?? 1));
 
+                $purchaseDetails = $appointment->purchase_details;
+                $hasSnapshot = is_array($purchaseDetails) && isset($purchaseDetails['service_line_total']);
+
+                if ($hasSnapshot) {
+                    $servicePrice = (float) $purchaseDetails['service_line_total'];
+                } else {
+                    $unitPrice    = ServicePrice::forAppointment($appointment, $service);
+                    $servicePrice = ServiceService::attendeeServiceTotal($unitPrice, $service, $attendees, ['source' => 'view']);
+                }
+
+                $serviceTitle = $service->title ?? '';
+                $isGroupBooking = $attendees > 1;
+
+                $services[] = [
+                    'title' => $serviceTitle,
+                    'type' => 'main',
+                    'duration' => $service->getFormattedDuration(),
+                    'duration_minutes' => $serviceDurationMinutes,
+                    'price' => $servicePrice,
+                    'price_formatted' => $currencySymbol . number_format($servicePrice, 2, '.', ''),
+                ];
+
+                $lineNote = $hasSnapshot ? ($purchaseDetails['service_line_note'] ?? '') : '';
+                $priceItems[] = [
+                    'title' => $serviceTitle,
+                    'type' => 'main',
+                    'price' => $servicePrice,
+                    'price_formatted' => $currencySymbol . number_format($servicePrice, 2, '.', ''),
+                    'service_line_note' => $lineNote,
+                    'group_attendees' => $isGroupBooking ? $attendees : 0,
+                ];
+
+                if (!$hasSnapshot) {
                     foreach (ServicePrice::adjustmentLines($appointment, $service) as $line) {
                         $priceItems[] = [
                             'title' => $line['title'],
@@ -335,9 +351,9 @@ class GetOrder extends AbstractREST
                             'price_formatted' => ServicePrice::formatChange($line['amount'], $currencySymbol),
                         ];
                     }
-
-                    $priceTotal += $servicePrice;
                 }
+
+                $priceTotal += $servicePrice;
             }
 
             // Extra service lines.
@@ -385,6 +401,9 @@ class GetOrder extends AbstractREST
                 'agent' => $agentData,
                 'date_time' => $this->formatAppointmentDateTime($appointment),
                 'services' => $services,
+                'total_attendees' => max(1, (int) ($appointment->total_attendees ?? 1)),
+                'service_capacity' => $service ? ($service->capacity ?? 'single') : 'single',
+                'service_max_capacity' => $service ? (int) ($service->max_capacity ?? 1) : 1,
                 'total_duration' => $this->formatDurationFromMinutes($totalDurationMinutes),
                 'total_duration_minutes' => $totalDurationMinutes,
             ];
@@ -649,7 +668,13 @@ class GetOrder extends AbstractREST
             if (!empty($appointment->service_id)) {
                 $service = ServiceModel::find($appointment->service_id);
                 if ($service && is_numeric($service->price)) {
-                    $serviceTotal = ServicePrice::forAppointment($appointment, $service) * $attendees;
+                    $purchaseDetails = $appointment->purchase_details;
+                    if (is_array($purchaseDetails) && isset($purchaseDetails['service_line_total'])) {
+                        $serviceTotal = (float) $purchaseDetails['service_line_total'];
+                    } else {
+                        $unitPrice    = ServicePrice::forAppointment($appointment, $service);
+                        $serviceTotal = ServiceService::attendeeServiceTotal($unitPrice, $service, $attendees, ['source' => 'view']);
+                    }
                 }
             }
 

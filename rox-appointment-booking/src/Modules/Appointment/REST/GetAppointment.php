@@ -151,7 +151,13 @@ class GetAppointment extends AbstractREST
             // Breakdown card only ever lists this one appointment's line
             // items, so its "Total" must match, not the whole order's sum.
             $servicePrice = ServicePrice::forAppointment($appointment, $service);
-            $appointmentOwnTotal = $servicePrice
+            $attendees = max(1, (int) ($appointment->total_attendees ?? 1));
+            $purchaseDetails = $appointment->purchase_details;
+            $hasSnapshot = is_array($purchaseDetails) && isset($purchaseDetails['service_line_total']);
+            $attendeeAdjustedPrice = $hasSnapshot
+                ? (float) $purchaseDetails['service_line_total']
+                : ServiceService::attendeeServiceTotal($servicePrice, $service, $attendees, ['source' => 'view']);
+            $appointmentOwnTotal = $attendeeAdjustedPrice
                 + array_sum(array_column($extraServiceDetails, 'price'));
             $serviceDurationMinutes = $service ? (int) ($service->duration ?? 0) : 0;
             $appointmentDurationMinutes = $this->getAppointmentDurationMinutes($appointmentData, $serviceDurationMinutes, $extraServiceMinutes);
@@ -192,6 +198,9 @@ class GetAppointment extends AbstractREST
                 // empty on every booking made without a timezone selected.
                 'customer_timezone_note' => $this->customerTimezoneNote($appointmentData),
                 'service_title' => $service ? ($service->title ?? '') : '',
+                'total_attendees' => max(1, (int) ($appointmentData['total_attendees'] ?? 1)),
+                'service_capacity' => $service ? ($service->capacity ?? 'single') : 'single',
+                'service_max_capacity' => $service ? (int) ($service->max_capacity ?? 1) : 1,
                 'total_duration' => $this->formatDurationFromMinutes($appointmentDurationMinutes),
                 'service_duration' => $service ? $service->getFormattedDuration() : '',
                 'service_duration_minutes' => $serviceDurationMinutes,
@@ -209,6 +218,11 @@ class GetAppointment extends AbstractREST
                 'order_status' => $orderStatus,
                 'subtotal' => $appointmentOwnTotal,
                 'service_price' => $servicePrice,
+                'attendee_adjusted_price' => $attendeeAdjustedPrice,
+                'total_attendees' => $attendees,
+                'service_line_note' => $hasSnapshot
+                    ? ($purchaseDetails['service_line_note'] ?? '')
+                    : '',
                 // The price before any adjustment, then each adjustment's +/- in the order they applied.
                 'service_base_price' => ServicePrice::basePriceFor($appointment, $service),
                 'price_adjustments' => ServicePrice::adjustmentLines($appointment, $service),
@@ -556,6 +570,7 @@ class GetAppointment extends AbstractREST
             'agent' => $this->getAgentDetails($agent),
             'duration' => ( isset( $appointmentData['start_time'] ) && isset( $appointmentData['end_time'] ) ) ? ( round( ( strtotime( $appointmentData['end_time'] ) - strtotime( $appointmentData['start_time'] ) ) / 60 ) ) . ' mins' : '',
             'status' => strtolower($appointmentData['status'] ?? ''),
+            'total_attendees' => max(1, (int) ($appointmentData['total_attendees'] ?? 1)),
             'created_at' => isset($appointmentData['created_at']) ? wp_date('F j, Y - ' . rox_appointment_booking_time_format(), strtotime($appointmentData['created_at'])) : null
         ];
 

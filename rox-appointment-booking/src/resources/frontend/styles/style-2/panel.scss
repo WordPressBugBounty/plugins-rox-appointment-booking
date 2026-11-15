@@ -1527,6 +1527,19 @@
     text-align: right;
   }
 
+  .rbs1-order__group-note {
+    font-size: 12px;
+    color: #6b7280;
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .rbs1-order__group-count {
+    color: #6b7280;
+    font-size: 13px;
+    font-weight: 400;
+  }
+
   // Price and its remove control travel together, so the price column stays put
   // whether or not the row can be dropped.
   .rbs1-order__extra-value {
@@ -3806,5 +3819,59 @@
   }
   to {
     background-position: 0 0;
+  }
+}
+// ---- Shortcode size and alignment ------------------------------------------
+// The `[rox_appointment_booking]` shortcode's `width`, `height` and `align`
+// attributes, which reach the mount node as `data-panel-*` and the matching
+// custom properties. Desktop only: below 992px the panel is already fluid.
+@media (min-width: 992px) {
+  // Unframed, the panel is a full-width block with the shell centred inside
+  // it, so it has to shrink to the shell before a margin can move it.
+  .rox-appointment-booking-frontend-root[data-panel-align="left"] .rox-booking-style-2,
+  .rox-appointment-booking-frontend-root[data-panel-align="right"] .rox-booking-style-2 {
+    width: fit-content;
+  }
+
+  .rox-appointment-booking-frontend-root[data-panel-align="center"] .rox-booking-style-2 {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .rox-appointment-booking-frontend-root[data-panel-align="right"] .rox-booking-style-2 {
+    margin-left: auto;
+  }
+
+  .rox-appointment-booking-frontend-root[data-panel-width] .rox-booking-style-2 {
+    box-sizing: border-box;
+    width: var(--rox-panel-width);
+    // The rail and step column cannot go narrower than the design's own
+    // width, so a smaller one is ignored rather than left to crush them.
+    min-width: var(--rbs1-width);
+
+    &.has-background {
+      min-width: calc(var(--rbs1-width) + 80px);
+    }
+
+    // Fills the width set above instead of holding its own and centring.
+    .rbs1-shell {
+      width: 100%;
+      left: auto;
+      transform: none;
+    }
+
+    // Fixed-track grids, which `space-between` would spread across the wider
+    // column. Centred with their own gap, as on a tablet.
+    .rbs1-cal__weekdays,
+    .rbs1-cal__grid,
+    .rbs1-slots__grid {
+      justify-content: center;
+      column-gap: var(--rbs1-cal-gap);
+    }
+  }
+
+  // Never below the design's own height, which is what fits four rows.
+  .rox-appointment-booking-frontend-root[data-panel-height] .rox-booking-style-2 {
+    --rbs1-height: max(519px, var(--rox-panel-height));
   }
 }

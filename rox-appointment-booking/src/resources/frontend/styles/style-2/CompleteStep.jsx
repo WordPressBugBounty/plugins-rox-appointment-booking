@@ -63,6 +63,19 @@ const CompleteStep = ({ bookings, customerInfo, bookingResponse }) => {
 	const paidLabel = paymentMethodLabel(bookingResponse?.payment?.payment_method);
 	const orderTotal = bookingResponse?.order?.total_amount;
 
+	// A deposit booking has only part of the order paid, so printing the order
+	// total against "Paid online" would overstate what changed hands. The split
+	// the server recorded says what was taken and what is still owed:
+	// amount_due_later is always the exact remainder of total_amount, so the
+	// paid portion is the difference — this also stays right when a coupon has
+	// discounted the deposit, which deposit_amount on its own would not.
+	const dueLater = parseFloat(bookingResponse?.order?.amount_due_later || 0);
+	const isDepositOrder =
+		parseFloat(bookingResponse?.order?.deposit_amount || 0) > 0 && dueLater > 0;
+	const paidNow = isDepositOrder
+		? Math.max(0, parseFloat(orderTotal || 0) - dueLater)
+		: null;
+
 	// The browser's own print, on the panel alone. `no-print` on the footer and
 	// on this button keeps the controls out of the printed sheet — everything
 	// else on the step is the receipt.
@@ -188,7 +201,16 @@ const CompleteStep = ({ bookings, customerInfo, bookingResponse }) => {
 								orderTotal !== undefined &&
 								row(
 									__("Payment:", "rox-appointment-booking"),
-									`${formatPrice(orderTotal, currencySymbol)} - ${paidLabel}`,
+									`${formatPrice(
+										isDepositOrder ? paidNow : orderTotal,
+										currencySymbol,
+									)} - ${paidLabel}`,
+								)}
+							{index === 0 &&
+								isDepositOrder &&
+								row(
+									__("Balance Due:", "rox-appointment-booking"),
+									formatPrice(dueLater, currencySymbol),
 								)}
 						</div>
 					);

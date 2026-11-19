@@ -31,18 +31,6 @@ class App
     public static $loadable = true;
 
     /**
-     * Admin menu page title.
-     *
-     * @var string
-     */
-    private string $page_title = 'Dashboard';
-    /**
-     * Admin menu label.
-     *
-     * @var string
-     */
-    private string $menu_title = 'Rox Appointment';
-    /**
      * Capability required to access the menu.
      *
      * @var string
@@ -54,18 +42,6 @@ class App
      * @var string
      */
     private string $menu_slug = 'rox-appointment-booking-dashboard';
-    /**
-     * Dashboard page title.
-     *
-     * @var string
-     */
-    private string $dashboard_page_title = 'Dashboard';
-    /**
-     * Dashboard menu label.
-     *
-     * @var string
-     */
-    private string $dashboard_menu_title = 'Dashboard';
     /**
      * Constructor.
      * 
@@ -436,8 +412,8 @@ class App
     public function registerMenu(): void
     {
         add_menu_page(
-            $this->page_title,
-            $this->menu_title,
+            esc_html__('Dashboard', 'rox-appointment-booking'),
+            esc_html__('Rox Appointment', 'rox-appointment-booking'),
             $this->capability,
             $this->menu_slug,
             [$this, 'renderDashboard'],
@@ -448,8 +424,8 @@ class App
         // Add Dashboard as first submenu
         add_submenu_page(
             $this->menu_slug,
-            $this->dashboard_page_title,
-            $this->dashboard_menu_title,
+            esc_html__('Dashboard', 'rox-appointment-booking'),
+            esc_html__('Dashboard', 'rox-appointment-booking'),
             $this->capability,
             $this->menu_slug
         );

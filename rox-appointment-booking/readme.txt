@@ -4,7 +4,7 @@ Tags: booking, reservation, appointments, calendar, WooCommerce appointments
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.4
+Stable tag: 1.3.5
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
 
@@ -280,6 +280,10 @@ After activation, you can configure the plugin settings from the WordPress admin
 
 
 == Changelog ==
+Version: 1.3.5 // 2026-11-17
+* Improved: Booking panel summary section UI.
+* Fixed: Translation issue.
+
 Version: 1.3.4 // 2026-11-15
 * Added: Booking panel shortcode attributes for colour, font, frame, width, height and alignment.
 * Added: Developer filter to price a service by its number of attendees.

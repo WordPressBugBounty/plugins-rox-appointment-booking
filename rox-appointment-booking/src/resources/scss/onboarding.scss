@@ -126,8 +126,8 @@
   justify-content: center;
   gap: 4px;
   border-radius: 5px;
-  background: rgba(217, 64, 217, 0.10);
-  color: #D940D9;
+  background: #F3E9FE;
+  color: #B26CFF;
   font-size: 12px;
   font-weight: 600;
   padding: 4px 4px 4px 6px;
@@ -932,7 +932,7 @@
   width: 100%;
   border: none;
   border-radius: 6px;
-  color: #151720;
+  color: #FFFFFF;
   font-family: "Heebo", sans-serif;
   font-size: 14px;
   font-weight: 500;
@@ -940,14 +940,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background-color: #FFB9FF;
+  background-color: #B26CFF;
   margin-top: 20px;
   transition: background-color 0.2s ease;
   // AntD's default `.ant-btn` box-shadow shows as a faint line under the button.
   box-shadow: none;
 
   &:hover {
-    background-color: #FFE0FF !important;
+    background-color: #F3E9FE !important;
     color: #151720 !important;
   }
 }

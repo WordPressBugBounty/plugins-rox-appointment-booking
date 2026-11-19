@@ -2248,7 +2248,7 @@
     }
 
     .toggler-pro-badge svg path {
-      stroke: #D940D9;
+      stroke: #B26CFF;
     }
   }
 
@@ -3111,14 +3111,14 @@
       border-radius: 6px;
       // Swapped with the hover fill below — the deeper pink is now the
       // resting state and the paler one is the hover.
-      background: #FFB9FF;
+      background: #B26CFF;
       display: flex;
       width: 143px;
       padding: 10px 12px;
       justify-content: center;
       align-items: center;
       gap: 6px;
-      color: #151720;
+      color: #FFFFFF;
       font-family: "Heebo", sans-serif;
       font-size: 14px;
       font-weight: 500;
@@ -3129,7 +3129,8 @@
       }
 
       &:hover {
-        background: #FFE0FF;
+        background: #F3E9FE;
+        color: #151720;
       }
     }
 
@@ -4652,7 +4653,7 @@
     justify-content: center;
     align-items: center;
     gap: 4px;
-    background-color: rgba(217, 64, 217, 0.1);
+    background-color: #F3E9FE;
     padding: 4px 8px;
     margin-top: 4px;
     border-radius: 5px;
@@ -4666,7 +4667,7 @@
     font-weight: 600;
     margin-top: 2px;
     display: flex;
-    color: #D940D9;
+    color: #B26CFF;
     line-height: 1.2;
     white-space: nowrap;
   }
@@ -4708,7 +4709,7 @@
 
   .upgrade-plan-btn {
     height: 36px;
-    background-color: #FFB9FF;
+    background-color: #B26CFF;
     border: none;
     border-radius: 6px;
     padding: 12px;
@@ -4718,7 +4719,7 @@
     gap: 6px;
     font-size: 14px;
     font-weight: 500;
-    color: #151720;
+    color: #FFFFFF;
     white-space: nowrap;
     transition: all 0.3s ease;
     min-width: 143px;
@@ -4726,7 +4727,8 @@
     box-shadow: none;
 
     &:hover {
-      background-color: #FFE0FF;
+      background-color: #F3E9FE;
+      color: #151720;
       box-shadow: none;
     }
   }
@@ -4848,8 +4850,8 @@
     gap: 4px;
     padding: 4px 8px;
     border-radius: 5px;
-    background: rgba(217, 64, 217, 0.1);
-    color: #D940D9;
+    background: #F3E9FE;
+    color: #B26CFF;
     font-family: "Heebo", sans-serif;
     font-size: 14px;
     font-weight: 600;
@@ -4889,18 +4891,18 @@
     border-radius: 6px;
     font-size: 14px;
     font-weight: 500;
-    color: #151720;
+    color: #FFFFFF;
     display: flex;
     align-items: center;
     gap: 6px;
-    background: #FFB9FF;
+    background: #B26CFF;
     // antd gives every Button a default drop shadow; this is a flat CTA.
     box-shadow: none;
 
     &:hover,
     &:focus {
       color: #151720 !important;
-      background: #FFE0FF !important;
+      background: #F3E9FE !important;
       box-shadow: none;
     }
   }
@@ -4975,8 +4977,8 @@
   // currentColor), so one declaration recolours the whole control.
   &:hover,
   &:focus {
-    background: #FFE0FF;
-    border-color: #FFE0FF;
+    background: #F3E9FE;
+    border-color: #F3E9FE;
     color: #151720;
     text-decoration: none;
   }
@@ -5105,7 +5107,7 @@
 
   &:hover,
   &:focus {
-    background: #FFE0FF !important;
+    background: #F3E9FE !important;
     color: #151720 !important;
   }
 }

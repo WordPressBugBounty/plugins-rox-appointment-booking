@@ -100,8 +100,16 @@ class SaveCategory extends AbstractREST
             );
         }
 
-        // Generate slug from title if not provided
-        $slug = !empty($params['slug']) ? sanitize_text_field($params['slug']) : $this->generateSlug($params['title']);
+        // Clean the typed slug, else build one from the title
+        $slug = $this->generateSlug(sanitize_text_field($params['slug'] ?? ''));
+        if ($slug === '') {
+            $slug = $this->generateSlug(sanitize_text_field($params['title']));
+        }
+
+        // A title with no letters or numbers (e.g. only emoji) still gets a slug
+        if ($slug === '') {
+            $slug = 'category_' . strtolower(wp_generate_password(8, false));
+        }
 
         // Validate slug format
         if (!$this->isValidSlug($slug)) {
@@ -217,16 +225,16 @@ class SaveCategory extends AbstractREST
      */
     private function generateSlug(string $title): string
     {
-        // Convert to lowercase
-        $slug = strtolower($title);
+        // Convert to lowercase without breaking non-Latin letters
+        $slug = function_exists('mb_strtolower') ? mb_strtolower($title, 'UTF-8') : strtolower($title);
         // Replace spaces with underscores
-        $slug = preg_replace('/[\s]+/', '_', $slug);
-        // Remove all characters except lowercase letters, numbers, and underscores
-        $slug = preg_replace('/[^a-z0-9_]/', '', $slug);
+        $slug = preg_replace('/[\s]+/u', '_', $slug);
+        // Keep letters and numbers of any language, plus underscores
+        $slug = preg_replace('/[^\p{L}\p{M}\p{N}_]/u', '', (string) $slug);
         // Remove multiple consecutive underscores
-        $slug = preg_replace('/_+/', '_', $slug);
+        $slug = preg_replace('/_+/', '_', (string) $slug);
         // Trim underscores from start and end
-        $slug = trim($slug, '_');
+        $slug = trim((string) $slug, '_');
         return $slug;
     }
 
@@ -238,7 +246,7 @@ class SaveCategory extends AbstractREST
      */
     private function isValidSlug(string $slug): bool
     {
-        return (bool) preg_match('/^[a-z0-9_]+$/', $slug);
+        return (bool) preg_match('/^[\p{L}\p{M}\p{N}_]+$/u', $slug);
     }
 
     /**

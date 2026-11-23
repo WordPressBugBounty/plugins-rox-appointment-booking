@@ -2281,11 +2281,27 @@
       display: inline-flex;
       align-items: center;
       cursor: pointer;
+
+      // Grey until hovered, then black. CSS fill outranks the icon's fill attribute.
+      svg path {
+        transition: fill 0.2s ease;
+      }
+
+      &:hover svg path {
+        fill: #151720;
+      }
     }
 
     &--attached {
       border-radius: 6px 6px 0 0;
     }
+  }
+
+  // Service drawer: an OFF switch keeps its resting grey (App.jsx `Switch.colorTextQuaternary`)
+  // under the pointer, as on the Pricing Rules page. antd would darken it to `colorTextTertiary`,
+  // and the switch-card rule above to rgba(0, 0, 0, 0.25). The form's id outranks both.
+  #mutable-form-container .service-form .ant-switch:not(.ant-switch-checked):hover:not(.ant-switch-disabled) {
+    background: rgb(209, 211, 218);
   }
 
   .toggle-row-group {

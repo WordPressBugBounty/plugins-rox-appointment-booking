@@ -122,6 +122,12 @@ class GetGeneral extends AbstractREST
                 FILTER_VALIDATE_BOOLEAN
             );
 
+            // Same, for the free-booking price switch on the Bookings menu.
+            $general_settings['hide_price_breakdown_for_free_services'] = filter_var(
+                $general_settings['hide_price_breakdown_for_free_services'],
+                FILTER_VALIDATE_BOOLEAN
+            );
+
             // A real integer for the select, whatever was stored.
             $general_settings['week_start_day'] = rox_appointment_booking_week_start();
 

@@ -45,7 +45,7 @@ function byId(list, id) {
   return (list || []).find((item) => Number(item.id) === Number(id)) || null;
 }
 
-export default function BookNewView({ onNavigate, prefill = null }) {
+export default function BookNewView({ onNavigate, prefill = null, restriction = null }) {
   const showToast = useToast();
 
   // Bootstrap: resolve identity + whether the Location step applies.
@@ -674,6 +674,7 @@ export default function BookNewView({ onNavigate, prefill = null }) {
       email: customer.email,
       phone: customer.phone,
       payment_type: "later",
+      channel: "customer_panel",
       amount: price,
       original_amount: price,
       // Recorded on the booking for the receipt and the e-mail only.
@@ -722,6 +723,38 @@ export default function BookNewView({ onNavigate, prefill = null }) {
   const isChoiceStep = ["location", "category", "service", "agent"].includes(
     currentKey
   );
+
+  // Set through the public `rox_appointment_booking_customer_panel_config`
+  // filter (see HOOKS.md): "block" means this customer can't book online at
+  // all; "prepay" means they can't book here, because Book New only takes Pay
+  // Later. Without a filter answering it, this is always null.
+  if (restriction && (restriction.restriction === "block" || restriction.restriction === "prepay")) {
+    const isBlocked = restriction.restriction === "block";
+    return (
+      <div className="booknew-wrap">
+        <h1 className="page-title">Book a New Appointment</h1>
+        <div className="card">
+          <div className="empty-state">
+            <div className="empty-icon">{isBlocked ? "🚫" : "💳"}</div>
+            <div className="empty-title">
+              {isBlocked ? "Online booking is unavailable" : "Online payment required"}
+            </div>
+            <div className="empty-msg">{restriction.message}</div>
+            <div className="booknew-foot">
+              <Button variant="secondary" onClick={() => onNavigate("bookings")}>
+                Back to My Bookings
+              </Button>
+              {!isBlocked && restriction.bookingPageUrl && (
+                <Button variant="primary" onClick={() => { window.location.href = restriction.bookingPageUrl; }}>
+                  Book &amp; pay online
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="booknew-wrap">

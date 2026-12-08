@@ -181,6 +181,11 @@ class GetAppointment extends AbstractREST
                 'extra_services' => $extraServiceIds,
                 'agent_id' => $appointmentData['agent_id'] ?? null,
                 'status' => strtolower($appointmentData['status'] ?? ''),
+                // Whether the appointment's start is behind us on the site's
+                // clock (both are site-time 'Y-m-d H:i:s', so they compare as
+                // strings). Lets the view offer "Mark as No-show" only then.
+                'has_started' => !empty($appointmentData['start_time'])
+                    && (string) $appointmentData['start_time'] <= current_time('mysql'),
                 'payment_status' => $appointmentData['payment_status'] ?? '',
                 'customer_id' => $appointmentData['customer_id'] ?? null,
                 'internal_notes' => $appointmentData['internal_notes'] ?? '',

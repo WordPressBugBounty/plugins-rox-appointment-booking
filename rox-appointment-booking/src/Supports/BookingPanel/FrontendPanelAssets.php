@@ -81,6 +81,13 @@ class FrontendPanelAssets
             $view_asset['version'] ?? ROX_APPOINTMENT_BOOKING_VERSION
         );
 
+        // Registered rather than enqueued, so the RTL swap has to be flagged
+        // here instead of Assets::enqueueStyle().
+        Assets::maybeUseRtlStylesheet(
+            self::VIEW_HANDLE,
+            $build_url . 'frontend/app.css'
+        );
+
         wp_add_inline_script(
             self::VIEW_HANDLE,
             'window.rox_appointment_booking = window.rox_appointment_booking || {}; ' .

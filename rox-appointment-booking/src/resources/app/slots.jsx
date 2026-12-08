@@ -25,10 +25,14 @@ const slotFills = {};
 /**
  * Register (or replace) a fill for a named slot.
  *
- * @param {string}          slotName Slot identifier.
- * @param {string}          fillId   Stable id; re-registering with the same id
- *                                   replaces the previous node.
- * @param {React.ReactNode} node     The element to render in the slot.
+ * A fill is either an element, rendered as is, or a component, rendered with
+ * the slot's `fillProps` (the record the slot sits beside, a reload callback,
+ * …) so it can react to what the page is showing.
+ *
+ * @param {string}                         slotName Slot identifier.
+ * @param {string}                         fillId   Stable id; re-registering with the same id
+ *                                                  replaces the previous node.
+ * @param {React.ReactNode|React.ComponentType} node The element or component to render in the slot.
  * @return {void}
  */
 export function registerFill(slotName, fillId, node) {
@@ -50,16 +54,43 @@ export function getFills(slotName) {
 }
 
 /**
+ * Whether any fill is registered for a slot — lets a page keep a wrapper that
+ * would otherwise render empty out of the markup.
+ *
+ * @param {string} slotName Slot identifier.
+ * @return {boolean}
+ */
+export function hasFills(slotName) {
+  return (slotFills[slotName] || []).length > 0;
+}
+
+/**
+ * Whether a fill is a component (to be rendered with props) rather than an
+ * element. Covers plain functions as well as memo / forwardRef objects.
+ *
+ * @param {*} node
+ * @return {boolean}
+ */
+function isComponent(node) {
+  if (React.isValidElement(node)) {
+    return false;
+  }
+  return typeof node === "function" || (typeof node === "object" && node !== null && Boolean(node.$$typeof));
+}
+
+/**
  * Render all fills registered for a named slot.
  *
- * @param {{name: string}} props
+ * @param {{name: string, fillProps?: object}} props
  * @return {React.ReactElement}
  */
-export function Slot({ name }) {
+export function Slot({ name, fillProps = {} }) {
   return (
     <>
       {getFills(name).map((node, index) => (
-        <React.Fragment key={index}>{node}</React.Fragment>
+        <React.Fragment key={index}>
+          {isComponent(node) ? React.createElement(node, fillProps) : node}
+        </React.Fragment>
       ))}
     </>
   );

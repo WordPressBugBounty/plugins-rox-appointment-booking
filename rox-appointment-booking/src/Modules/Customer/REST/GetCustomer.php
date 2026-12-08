@@ -169,6 +169,14 @@ class GetCustomer extends AbstractREST
         
         $query = CustomerModel::query();
         $query = $this->applyFilters($request, $query);
+
+        /**
+         * Narrow the customer list query (e.g. by an add-on's own filter param).
+         *
+         * @param mixed           $query   The CustomerModel query builder.
+         * @param WP_REST_Request $request The list request.
+         */
+        $query = apply_filters('rox_appointment_booking_customer_list_query', $query, $request);
         
         $total = $query->count();
         $customers = $query->offset(($pagination['page'] - 1) * $pagination['per_page'])
@@ -187,6 +195,16 @@ class GetCustomer extends AbstractREST
             }
         }
         
+        /**
+         * Add to the rows of one customer list page — in one pass, so an add-on
+         * can look up all of them with a single query.
+         *
+         * @param array  $data      The rows.
+         * @param array  $customers The CustomerModel records behind them, same order.
+         * @param string $mode      'default' (the Customers table) or 'list' (select options).
+         */
+        $data = apply_filters('rox_appointment_booking_customer_list_rows', $data, $customers, $mode);
+
         return rox_appointment_booking_rest_response(
             data : $data,
             message : esc_html__('Customers retrieved successfully', 'rox-appointment-booking'),

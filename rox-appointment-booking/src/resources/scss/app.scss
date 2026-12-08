@@ -1,3 +1,4 @@
+@use "sass:meta";
 @use "./body.scss";
 @use "./mixins" as *;
 @use "./variables" as *;
@@ -714,6 +715,35 @@
 
 
 #rox-appointment-booking-app-root {
+
+  // A string left untranslated stays Latin while the admin runs right-to-left,
+  // and the bidi algorithm then throws its trailing "." / "?" / ":" to the
+  // far end of the line (".booking panel and receipts", "Hour (AM/PM)-12").
+  // `plaintext` makes each text holder take its direction from its own first
+  // strong character, so a Latin sentence reads left-to-right and an Arabic
+  // one right-to-left. (`isolate` is not enough: it separates an element from
+  // its siblings but still lays the text out in the parent's direction.)
+  // Alignment still follows the locale, and on an LTR site this is inert.
+  p, li, td, th,
+  h1, h2, h3, h4, h5, h6,
+  [class*="__desc"], [class*="-desc"],
+  [class*="-title"], [class*="-text"], [class*="-label"],
+  .ant-select-selection-item, .ant-select-item-option-content,
+  .ant-form-item-label > label {
+    unicode-bidi: plaintext;
+    // `plaintext` alone also ALIGNS the run by its own direction, which pushes
+    // every untranslated Latin label to the left of an RTL panel. Alignment
+    // must keep following the locale, so it is restored here; rtlcss turns
+    // this into `text-align: right` in the RTL sheet.
+    text-align: left;
+  }
+
+  // The red `*` ending a required field's label holds no strong character, so
+  // `plaintext` would read the paragraph direction and drift it away from the
+  // word. The label above is one run; its inner spans stay out of it.
+  .ant-form-item-label > label span {
+    unicode-bidi: normal;
+  }
 
   // Ensure theme config styles are not overridden
   // These should match your themeConfig in App.jsx
@@ -2559,8 +2589,17 @@
         justify-content: center;
         gap: 10px;
         position: fixed;
+        // Pinned to the drawer, which antd keeps against the viewport's right
+        // edge on an RTL locale too. Written as the `inset` shorthand because
+        // rtlcss rewrites `right`/`left` but leaves `inset` alone, and without
+        // that the bar detaches from the drawer and sits in the opposite
+        // corner. (An `/*rtl:ignore*/` directive cannot be used — the
+        // production build strips comments before rtlcss runs.) `bottom` is
+        // repeated AFTER the shorthand: `inset` sets all four sides, so a
+        // `bottom` declared above it would be reset to `auto` and the bar
+        // would ride up over the form.
+        inset: auto 0 auto auto;
         bottom: 0;
-        right: 0;
         width: 520px;
         height: 70px;
         background: #fff;
@@ -4672,7 +4711,7 @@
     background-color: #F3E9FE;
     padding: 4px 8px;
     margin-top: 4px;
-    border-radius: 5px;
+    border-radius: 6px;
     width: fit-content;
     align-items: center;
   }
@@ -4865,7 +4904,7 @@
     align-items: center;
     gap: 4px;
     padding: 4px 8px;
-    border-radius: 5px;
+    border-radius: 6px;
     background: #F3E9FE;
     color: #B26CFF;
     font-family: "Heebo", sans-serif;
@@ -5227,3 +5266,6 @@
     opacity: 1;
   }
 }
+
+// Responsive layer — last, so it wins ties with the desktop rules above.
+@include meta.load-css("responsive");

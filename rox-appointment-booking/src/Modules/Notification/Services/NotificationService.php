@@ -461,7 +461,8 @@ class NotificationService
             'rescheduled' => 'info',
             'canceled' => 'warning',
             'rejected' => 'error',
-            'emergency' => 'error'
+            'emergency' => 'error',
+            'no_show' => 'warning'
         ];
 
         $type = $typeMap[strtolower($newStatus)] ?? 'info';
@@ -473,7 +474,8 @@ class NotificationService
             'rescheduled' => __('Rescheduled', 'rox-appointment-booking'),
             'canceled' => __('Canceled', 'rox-appointment-booking'),
             'rejected' => __('Rejected', 'rox-appointment-booking'),
-            'emergency' => __('Emergency', 'rox-appointment-booking')
+            'emergency' => __('Emergency', 'rox-appointment-booking'),
+            'no_show' => __('No-show', 'rox-appointment-booking')
         ];
 
         $statusLabel = $statusLabels[strtolower($newStatus)] ?? ucfirst($newStatus);

@@ -69,3 +69,32 @@ export const priceAdjustmentDelta = (service) => {
  */
 export const formatPriceChange = (value, symbol = "$") =>
   `${priceValue(value) < 0 ? "-" : "+"}${symbol}${Math.abs(priceValue(value)).toFixed(2)}`;
+
+/**
+ * Whether an amount should be left off the summary and the confirmation
+ * because it is free and Settings > Bookings says to hide those.
+ *
+ * Applied at three scopes, each of which simply asks whether the figure in
+ * hand came to nothing. Every line is judged on the amount it is itself
+ * reporting, so one free thing never silences a priced one beside it:
+ *
+ *   - per booking, on what the service itself costs, which hides that
+ *     service's Price, adjustment and deposit lines. A free service reads as
+ *     free however much is added around it, so those stay hidden even once a
+ *     paid extra service is on the same booking.
+ *   - per extra service, on that add-on's own price: a free one is listed by
+ *     name and duration alone, a paid one keeps its amount even when the
+ *     service under it is free, since that is money actually owed.
+ *   - per order, on the total, which hides the Total Price row while there is
+ *     nothing to pay. Adding a paid extra service lifts the total off zero and
+ *     brings that row straight back.
+ *
+ * Compared under half a cent, since the figures passed in are summed from
+ * floats.
+ *
+ * @param {boolean} enabled Whether the setting is on (`content.hidePriceWhenFree`).
+ * @param {*}       amount  A service price, an add-on price or the order total, in whatever shape it arrived.
+ * @return {boolean} True when the matching price lines should be hidden.
+ */
+export const hidePriceWhenFree = (enabled, amount) =>
+  Boolean(enabled) && priceValue(amount) < 0.005;

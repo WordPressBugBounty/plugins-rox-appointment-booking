@@ -1,0 +1,674 @@
+@use "./variables" as *;
+
+// =============================================================================
+// Admin responsiveness
+//
+// Three layouts, switched in JS by lib/useViewport.js and styled here:
+//
+//   desktop >= $bp-desktop  the full layout — nothing below changes it
+//   tablet  >= $bp-tablet   sidebar is a 72px icon rail, grids step down
+//   phone   <  $bp-tablet   sidebar is an off-canvas drawer, drawers and form
+//                           rows go full width, the top bar keeps only icons
+//
+// app.scss loads this file LAST (meta.load-css) so a rule here wins a tie
+// against the desktop rule it adjusts.
+// =============================================================================
+
+#{$app} {
+  // ---------------------------------------------------------------------------
+  // Shell — tablet icon rail (DynamicSidebar `collapsed`)
+  // ---------------------------------------------------------------------------
+  .ant-layout-sider-collapsed {
+    .logo-container {
+      padding: 0;
+      justify-content: center;
+    }
+
+    // A White Label logo keeps a little air inside the 72px rail.
+    .logo-container--brand {
+      padding: 12px;
+    }
+
+    .ant-menu.ant-menu-inline-collapsed {
+      // antd sizes a collapsed menu at its own 80px; the rail is 72.
+      width: 100%;
+
+      // Each row is a 40px square centred in the rail. Explicit, because
+      // antd's collapsed rows are 40px tall with a 40px line-height while
+      // app.scss pins rows at 36px — the mismatch sat the icon high in its
+      // tint and let the tint crowd the next row.
+      > .ant-menu-item,
+      > .ant-menu-submenu > .ant-menu-submenu-title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        line-height: 40px;
+        margin: 4px auto;
+        padding: 0 !important;
+      }
+
+      // The selected row's tab moves out to the rail's own left edge: the
+      // menu's 8px inset plus the 8px either side of the 40px row.
+      > .ant-menu-item-selected::before {
+        left: -16px;
+      }
+
+      .ant-menu-title-content {
+        display: none;
+      }
+
+      .ant-menu-item-icon {
+        display: block;
+        margin: 0;
+        line-height: 0;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shell — phone nav drawer (AppContent `rox-nav-drawer`)
+  //
+  // The drawer holds the very same <Sider>, so every menu rule in app.scss
+  // still applies; only the sider's fixed, full-height placement is released.
+  // ---------------------------------------------------------------------------
+  .rox-nav-drawer {
+    .ant-drawer-body {
+      padding: 0;
+    }
+
+    .ant-layout-sider {
+      position: static;
+      height: 100%;
+      box-shadow: none;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Top bar
+  // ---------------------------------------------------------------------------
+  .ant-layout-header .notification-dropdown,
+  .notification-dropdown {
+    max-width: calc(100vw - 24px);
+  }
+
+  // Every control in the bar centred on its own box, on any device. The bar
+  // inherits antd's 64px Header line-height, and the bell's Badge and the
+  // account menu's Space are inline boxes, so their contents rode on that
+  // line's baseline, a few px off centre and by a different amount per font
+  // renderer. Flex boxes with line-height 1 have no baseline to ride on.
+  .ant-layout-header {
+    .topbar-left,
+    .topbar-right {
+      align-self: stretch;
+      line-height: 1;
+
+      > * {
+        flex: none;
+      }
+    }
+
+    .ant-badge,
+    .ant-space {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+    }
+
+    .ant-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ant-btn-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
+    }
+  }
+
+  @media (max-width: $bp-desktop - 1) {
+    .ant-layout-header .version-info {
+      display: none;
+    }
+  }
+
+  @media (max-width: $bp-tablet - 1) {
+    .ant-layout-header {
+      padding: 0 12px;
+
+      // The rows carry an inline 16px gap.
+      .topbar-left,
+      .topbar-right {
+        gap: 8px !important;
+      }
+
+      // The rule between the outbound links and the bell gives its room back;
+      // the 8px gap already separates them.
+      .vertical-divider {
+        display: none;
+      }
+
+      // Documentation and Support are a pair 8px apart on desktop (a -8px
+      // pull against the 16px gap); with the gap at 8 that would butt them.
+      .topbar-icon-button + .topbar-icon-button {
+        margin-left: 0;
+      }
+
+      // "Upgrade to Pro" keeps its crown, as a square icon button.
+      .free-to-pro-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+
+        > span:not(.ant-btn-icon) {
+          display: none;
+        }
+      }
+
+      // The 340px panel is aligned to the bell's right edge, which on a phone
+      // sits well in from the screen edge, so its left side ran off-screen.
+      // It is positioned against the sticky header (the full screen width
+      // here), so span that with a 12px margin each side instead.
+      .notification-dropdown {
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: none;
+      }
+    }
+  }
+
+  // The narrowest phones (320–399px): menu, WordPress, the Pro crown,
+  // Documentation, Support, the bell and the account menu only fit in one
+  // row at 32px squares with 6px between them.
+  @media (max-width: 399px) {
+    .ant-layout-header {
+      .topbar-left,
+      .topbar-right {
+        gap: 6px !important;
+      }
+
+      .topbar-icon-button,
+      .notification-button,
+      .breadcrumb-button,
+      .free-to-pro-btn {
+        width: 32px;
+        min-width: 32px;
+        height: 32px;
+      }
+
+      .breadcrumb-button {
+        padding: 5px;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Page heading (title + actions, shared by every module)
+  // ---------------------------------------------------------------------------
+  .heading-wrapper {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  @media (max-width: $bp-tablet - 1) {
+    .heading-wrapper {
+      margin-bottom: 16px;
+
+      .title {
+        font-size: 20px;
+      }
+
+      .setting-btns {
+        flex-wrap: wrap;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Drawers
+  //
+  // Every drawer is a fixed width (520px forms, 500px slot picker). On a phone
+  // they become full width, and so does the save bar pinned to their bottom.
+  // ---------------------------------------------------------------------------
+  .ant-drawer-content-wrapper {
+    max-width: 100vw;
+  }
+
+  .floating-action-items {
+    max-width: 100vw;
+  }
+
+  // The slot picker opens to the LEFT of the 520px form drawer. Once the two
+  // no longer fit side by side it opens over the form instead.
+  @media (max-width: 1039px) {
+    .slot-picker-drawer {
+      right: 0 !important;
+      width: min(500px, 100vw) !important;
+    }
+  }
+
+  // Paired form fields (`<Col span={12}>`, `span={8}`) stack on a phone.
+  @media (max-width: $bp-small - 1) {
+    .ant-drawer {
+      .ant-col-12,
+      .ant-col-8 {
+        flex: 0 0 100%;
+        max-width: 100%;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dashboard (components/Dashboard/index.jsx)
+  // ---------------------------------------------------------------------------
+  .dashboard-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .dashboard-split-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 428px;
+    gap: 16px;
+  }
+
+  @media (max-width: $bp-desktop - 1) {
+    .dashboard-stat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-split-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: $bp-small - 1) {
+    .dashboard-stat-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Page panel (the grey `.view-wrapper` every page sits in)
+  // ---------------------------------------------------------------------------
+  @media (max-width: $bp-tablet - 1) {
+    .view-wrapper {
+      padding: 10px;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Services page: category panel + services table (pages/services/ServicesPage.jsx)
+  //
+  // Side by side from $bp-desktop up. Below that the 340px panel left the
+  // table too little room (and on a phone was wider than the screen itself),
+  // so the two stack, the panel on top with its list capped so the table is
+  // never more than a short scroll away.
+  // ---------------------------------------------------------------------------
+  .services-split {
+    display: flex;
+    gap: 10px;
+  }
+
+  .services-split__categories {
+    flex: 0 0 340px;
+    width: 340px;
+    min-width: 0;
+  }
+
+  .services-split__table {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  @media (max-width: $bp-desktop - 1) {
+    .services-split {
+      flex-direction: column;
+    }
+
+    .services-split__categories {
+      flex: none;
+      width: 100%;
+
+      .category-tab-list {
+        max-height: 280px;
+        overflow-y: auto;
+      }
+    }
+
+    .services-split__table {
+      flex: none;
+    }
+  }
+
+  @media (max-width: $bp-tablet - 1) {
+    .services-split__categories .category-tab-list {
+      max-height: 220px;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings › Custom Fields (pages/settings/customFields)
+  //
+  // A row is one line on desktop: switch | label + type, then Required | width.
+  // A phone can't hold both halves, so the controls drop to a second line.
+  // ---------------------------------------------------------------------------
+  @media (max-width: $bp-tablet - 1) {
+    .custom-fields-manager {
+      .df-section {
+        padding: 16px 14px 6px;
+      }
+
+      .df-system-row {
+        flex-wrap: wrap;
+        row-gap: 12px;
+        padding: 14px 0;
+      }
+
+      .df-field-main {
+        flex: 1 1 100%;
+        gap: 12px;
+      }
+
+      .df-field-text {
+        flex-wrap: wrap;
+        row-gap: 6px;
+      }
+
+      .df-field-controls {
+        width: 100%;
+        gap: 12px;
+      }
+
+      // "Your own fields" rows (SortableList): label + type over the controls.
+      .cf-fields-list {
+        .ant-list-item {
+          height: auto;
+        }
+
+        .sortable-list-item {
+          padding: 12px;
+        }
+
+        .sortable-item-content {
+          flex-wrap: wrap;
+          row-gap: 10px;
+          height: auto;
+        }
+
+        .primary-content {
+          flex: 1 1 100%;
+          min-width: 0;
+        }
+
+        .cf-field-text {
+          flex-wrap: wrap;
+          row-gap: 6px;
+          margin-left: 4px;
+          padding-left: 12px;
+        }
+
+        .secondary-content {
+          margin-left: 4px;
+        }
+      }
+
+      .cf-section .cf-section-header,
+      .cf-add-row {
+        padding-inline: 14px;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings › Integrations (pages/settings/integrations)
+  // ---------------------------------------------------------------------------
+  @media (max-width: $bp-tablet - 1) {
+    .integration-card {
+      padding: 16px;
+    }
+
+    // Long names ("Google Calendar & Meet") wrap instead of truncating.
+    .integration-card__title {
+      white-space: normal;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Roles & Permissions matrix (pages/roles)
+  //
+  // The label column stays pinned while the role columns scroll under it. On a
+  // phone that pinned column (a 160px-minimum title, "Collapse All", padding)
+  // was as wide as the screen, so the role columns never came into view. Here
+  // it is held to ~130px and its labels wrap, the role columns narrow to
+  // 112px, Expand / Collapse all is its icon, and the count badges go.
+  //
+  // `contain: inline-size` stops a pinned cell's text from setting the width
+  // of the whole grid (it is `minmax(max-content, 1fr)`); the min-width is the
+  // room it is guaranteed instead.
+  //
+  // Tablets get a middle step: the pinned column at 150–200px (the count badges
+  // stay) and 130px role columns, so three roles fit beside it at 768px.
+  // ---------------------------------------------------------------------------
+  @media (max-width: $bp-desktop - 1) {
+    .permission-matrix {
+      // Here the role columns actually scroll under the pinned names. Each
+      // column's controls get their own layer at 0 so nothing inside a switch,
+      // radio or menu can climb above the pinned cells (raised to 3), and the
+      // pinned column ends on a 1px rule (the last shadow) so the controls read
+      // as sliding underneath it rather than overlapping the text.
+      .permission-matrix__row-options {
+        position: relative;
+        z-index: 0;
+      }
+
+      .permission-matrix__role-col {
+        isolation: isolate;
+      }
+
+      .permission-matrix__header-start,
+      .permission-matrix__row-heading,
+      .permission-matrix__action-label,
+      .permission-matrix__row-title--nested > .permission-matrix__row-label {
+        z-index: 3;
+      }
+
+      .permission-matrix__header-start {
+        contain: inline-size;
+        min-width: 180px;
+        gap: 12px;
+        box-shadow: -20px 0 0 var(--sticky-bg), 12px 0 0 var(--sticky-bg), 13px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__header {
+        gap: 12px;
+      }
+
+      .permission-matrix__title {
+        min-width: 0;
+      }
+
+      // The section header has `line-height: 1`, so this pinned box was only
+      // ~14px tall and the 16px module switch's top and bottom edges showed
+      // past it while sliding under. Stretch it across the header's 20px
+      // vertical padding, as the Own / All row already does.
+      .permission-matrix__row-heading {
+        contain: inline-size;
+        min-width: 200px;
+        align-self: stretch;
+        margin-block: -20px;
+        padding-block: 20px;
+        box-shadow: -20px 0 0 var(--sticky-bg), 10px 0 0 var(--sticky-bg), 11px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__action-label,
+      .permission-matrix__row-title--nested > .permission-matrix__row-label {
+        contain: inline-size;
+        min-width: 150px;
+        box-shadow: -40px 0 0 var(--sticky-bg), 10px 0 0 var(--sticky-bg), 11px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__role-col {
+        width: 130px;
+        flex-basis: 130px;
+      }
+
+      .permission-matrix__role-info {
+        max-width: 78px;
+      }
+
+      .permission-matrix__role-menu {
+        left: calc(100% + 6px);
+      }
+    }
+  }
+
+  @media (max-width: $bp-tablet - 1) {
+    .permission-matrix {
+      .permission-matrix__header {
+        gap: 12px;
+        padding-left: 12px;
+      }
+
+      .permission-matrix__header-start {
+        left: 12px;
+        gap: 8px;
+        contain: inline-size;
+        min-width: 132px;
+        box-shadow: -12px 0 0 var(--sticky-bg), 12px 0 0 var(--sticky-bg), 13px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__title {
+        min-width: 0;
+        font-size: 16px;
+      }
+
+      // Icon only: the label is a bare text node, so it goes with font-size.
+      .permission-matrix__expand-toggle {
+        font-size: 0;
+        gap: 0;
+        padding: 7px;
+      }
+
+      .ant-collapse.permission-matrix__rows .ant-collapse-header {
+        padding-left: 12px !important;
+      }
+
+      .permission-matrix__row-heading {
+        left: 12px;
+        contain: inline-size;
+        min-width: 120px;
+        box-shadow: -12px 0 0 var(--sticky-bg), 10px 0 0 var(--sticky-bg), 11px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__badge {
+        display: none;
+      }
+
+      .permission-matrix__action-row {
+        height: auto;
+        min-height: 50px;
+        padding: 10px 6px 10px 24px;
+      }
+
+      .permission-matrix__action-label,
+      .permission-matrix__row-title--nested > .permission-matrix__row-label {
+        left: 24px;
+        contain: inline-size;
+        min-width: 108px;
+        box-shadow: -24px 0 0 var(--sticky-bg), 10px 0 0 var(--sticky-bg), 11px 0 0 #e2e4ea;
+      }
+
+      .permission-matrix__row-title--nested {
+        padding-left: 24px;
+      }
+
+      .permission-matrix__role-col {
+        width: 112px;
+        flex-basis: 112px;
+      }
+
+      // The name and its three-dot menu share the 112px column.
+      .permission-matrix__role-info {
+        max-width: 64px;
+      }
+
+      .permission-matrix__role-menu {
+        left: calc(100% + 4px);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pro lock overlay (components/common/ProFeatureLock.jsx)
+  //
+  // The two actions sit side by side (~330px), wider than a phone's overlay,
+  // so they overflowed both edges. On a phone they stack, the CTA full width.
+  // ---------------------------------------------------------------------------
+  @media (max-width: $bp-tablet - 1) {
+    .pro-locked__overlay {
+      padding: 20px 16px;
+    }
+
+    .pro-locked__title {
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .pro-locked__actions {
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+      max-width: 280px;
+      margin-top: 12px;
+    }
+
+    .pro-locked__btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  @media (max-width: $bp-tablet - 1) {
+    // The filter controls carry inline widths (240 / 160).
+    .dashboard-filter-bar {
+      > .ant-picker {
+        width: 100% !important;
+      }
+
+      > .ant-select {
+        flex: 1 1 140px;
+        width: auto !important;
+      }
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Portalled popups (rendered on <body>, outside the app root)
+// -----------------------------------------------------------------------------
+
+// A range picker opens two months side by side (~560px), wider than a phone.
+// Show one month and give it the "next" arrows antd hides on the left panel;
+// they still page both months.
+@media (max-width: $bp-tablet - 1) {
+  .ant-picker-dropdown .ant-picker-panels {
+    > .ant-picker-panel:last-child {
+      display: none;
+    }
+
+    > .ant-picker-panel:first-child {
+      .ant-picker-header-next-btn,
+      .ant-picker-header-super-next-btn {
+        visibility: visible !important;
+      }
+    }
+  }
+}

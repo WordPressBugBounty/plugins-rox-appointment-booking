@@ -223,7 +223,7 @@ const AgentsStep = ({
 				{workDays.length > 0 && (
 					<div className="rbs1-agent-details__days">
 						<p className="rbs1-agent-details__days-title">
-							{__("Work Days:", "rox-appointment-booking")}
+							<bdi>{__("Work Days:", "rox-appointment-booking")}</bdi>
 						</p>
 						<div className="rbs1-agent-details__days-list">
 							{workDays.map((day) => (

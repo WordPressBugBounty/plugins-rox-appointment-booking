@@ -134,6 +134,13 @@ class LoginFormBlock
             [],
             $asset['version'] ?? ROX_APPOINTMENT_BOOKING_VERSION
         );
+
+        // Registered rather than enqueued, so the RTL swap has to be flagged
+        // here instead of Assets::enqueueStyle().
+        Assets::maybeUseRtlStylesheet(
+            self::EDITOR_STYLE_HANDLE,
+            $build_url . 'blocks/login-form/index.css'
+        );
     }
 
     /**
@@ -184,6 +191,13 @@ class LoginFormBlock
             $build_url . 'blocks/login-form/view.css',
             array_filter([$shared['style']]),
             $view_asset['version'] ?? ROX_APPOINTMENT_BOOKING_VERSION
+        );
+
+        // Registered rather than enqueued, so the RTL swap has to be flagged
+        // here instead of Assets::enqueueStyle().
+        Assets::maybeUseRtlStylesheet(
+            LoginFormShortcode::VIEW_STYLE_HANDLE,
+            $build_url . 'blocks/login-form/view.css'
         );
     }
 

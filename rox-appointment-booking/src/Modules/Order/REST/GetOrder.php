@@ -147,6 +147,10 @@ class GetOrder extends AbstractREST
             'payment_status' => $order->payment_status,
             'total_amount' => number_format($totalAmount, 2, '.', ''),
             'total_amount_formatted' => $currencySymbol . number_format($totalAmount, 2, '.', ''),
+            // Tells the two kinds of 'free' payment_method apart in the table:
+            // an order a coupon cleared carries a discount, one that was free
+            // to begin with does not.
+            'discount_amount' => number_format((float) ($order->discount_amount ?? 0), 2, '.', ''),
             'currency' => $currencyCode,
             'currency_symbol' => $currencySymbol,
         ];

@@ -121,6 +121,20 @@ class RescheduleBooking extends AbstractREST
             );
         }
 
+        /**
+         * Whether this customer may reschedule this booking.
+         *
+         * Return a WP_Error to refuse (its message reaches the customer).
+         *
+         * @param true|WP_Error $allowed    True by default.
+         * @param mixed         $booking    The AppointmentModel being moved.
+         * @param int           $customerId The customer asking.
+         */
+        $rescheduleAllowed = apply_filters('rox_appointment_booking_can_reschedule', true, $booking, $customerId);
+        if (is_wp_error($rescheduleAllowed)) {
+            return $rescheduleAllowed;
+        }
+
         // Preserve the original slot length; fall back to the service duration.
         $durationMinutes = $this->originalDurationMinutes($booking);
 

@@ -72,6 +72,7 @@ if (!function_exists('rox_appointment_booking_appointment_statuses')) {
 			["icon" => "rejected", "label" => __("Rejected", "rox-appointment-booking"), "value" => "rejected"],
 			["icon" => "canceledcirclefilled", "label" => __("Cancelled", "rox-appointment-booking"), "value" => "cancelled"],
 			["icon" => "completed", "label" => __("Completed", "rox-appointment-booking"), "value" => "completed"],
+			["icon" => "noshow", "label" => __("No-show", "rox-appointment-booking"), "value" => "no_show"],
 			["icon" => "emergency", "label" => __("Emergency", "rox-appointment-booking"), "value" => "emergency"],
 		]);
 	}

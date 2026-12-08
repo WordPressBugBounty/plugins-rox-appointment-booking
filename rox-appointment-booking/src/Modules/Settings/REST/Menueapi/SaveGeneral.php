@@ -145,6 +145,12 @@ class SaveGeneral extends AbstractREST
                 $params['show_slot_time_range'] = filter_var($params['show_slot_time_range'], FILTER_VALIDATE_BOOLEAN);
             }
 
+            // Free bookings: same cast, so an unchecked switch arriving as
+            // "false"/"0" is stored as a real boolean.
+            if (array_key_exists('hide_price_breakdown_for_free_services', $params)) {
+                $params['hide_price_breakdown_for_free_services'] = filter_var($params['hide_price_breakdown_for_free_services'], FILTER_VALIDATE_BOOLEAN);
+            }
+
             // The Booking settings menu (SaveBooking) persists its toggles on
             // this same option, so merge instead of replacing — a General save
             // must not wipe keys this form does not render.

@@ -15,7 +15,7 @@ import { useSelect } from "@wordpress/data";
 import { __, sprintf } from "@wordpress/i18n";
 import { sanitize } from "../../../components/common/Sanitize.js";
 import { panelText } from "../../../lib/panelContent.js";
-import { formatPrice, formatPriceChange, priceAdjustmentDelta, priceAdjustmentNote, priceValue } from "../../../lib/price.js";
+import { formatPrice, formatPriceChange, hidePriceWhenFree, priceAdjustmentDelta, priceAdjustmentNote, priceValue } from "../../../lib/price.js";
 import { calculateAttendeePrice, attendeePriceNote } from "../../../lib/attendeePrice.js";
 import { formatTimeOfDay } from "../../../lib/locale.js";
 import { useBookingStore } from "../../../redux/booking-store-context.js";
@@ -90,6 +90,15 @@ const OrderDetailsStep = ({
 		: 0;
 	const grandTotal = Math.max(0, priceValue(total) - discount);
 
+	// Nothing priced means no total worth printing; a paid extra service lifts
+	// it off zero and brings the row back.
+	//
+	// Read before the discount, deliberately: the setting is about bookings
+	// that are free, not about bills a coupon cleared. Reading `grandTotal`
+	// would take the Total Price AND the Discount row off a 100%-coupon order,
+	// hiding the very saving the customer just earned.
+	const hideTotal = hidePriceWhenFree(content.hidePriceWhenFree, priceValue(total));
+
 	const row = (label, value) =>
 		value ? (
 			<div className="rbs1-order__row" key={label}>
@@ -110,6 +119,13 @@ const OrderDetailsStep = ({
 						)
 					: null;
 				const extras = sanitize(booking.extraServices, "array");
+				// Judged on this service's own price, so a free service keeps
+				// its price lines hidden however much is added to it — only the
+				// extra services' amounts and the order total show.
+				const hidePrices = hidePriceWhenFree(
+					content.hidePriceWhenFree,
+					calculateAttendeePrice(booking.service, booking.attendees),
+				);
 
 				return (
 					<Fragment key={booking.id ?? index}>
@@ -174,7 +190,7 @@ const OrderDetailsStep = ({
 										booking.service.duration,
 									),
 								)}
-							{!booking.service?.hide_price_booking_panel && (() => {
+							{!hidePrices && !booking.service?.hide_price_booking_panel && (() => {
 								const serviceTotal = calculateAttendeePrice(booking.service, booking.attendees);
 								const note = attendeePriceNote(booking.service, booking.attendees, currencySymbol);
 								const isAdjusted = Math.abs(serviceTotal - priceValue(booking.service?.price)) > 0.001;
@@ -241,9 +257,15 @@ const OrderDetailsStep = ({
 										{extra.duration && ` (${extra.duration})`}
 									</span>
 									<span className="rbs1-order__extra-value">
-										<span className="rbs1-order__value">
-											{formatPrice(extra.price, currencySymbol)}
-										</span>
+										{/* Judged on the add-on's own price, not the
+										    booking's: a free extra service says nothing
+										    about money either, while a paid one keeps
+										    its amount even on a free service. */}
+										{!hidePriceWhenFree(content.hidePriceWhenFree, extra.price) && (
+											<span className="rbs1-order__value">
+												{formatPrice(extra.price, currencySymbol)}
+											</span>
+										)}
 										<button
 											type="button"
 											className="rbs1-order__drop"
@@ -278,10 +300,10 @@ const OrderDetailsStep = ({
 					</button>
 				)}
 
-				{appliedCouponData && (
+				{!hideTotal && appliedCouponData && (
 					<div className="rbs1-order__total-row">
 						<span className="rbs1-order__label">
-							{__("Discount:", "rox-appointment-booking")}
+							<bdi>{__("Discount:", "rox-appointment-booking")}</bdi>
 						</span>
 						<span className="rbs1-order__value">
 							{formatPrice(discount, currencySymbol)}
@@ -290,10 +312,12 @@ const OrderDetailsStep = ({
 						</span>
 					</div>
 				)}
-				<div className="rbs1-order__total-row rbs1-order__total-row--grand">
-					<span>{__("Total Price", "rox-appointment-booking")}</span>
-					<span>{formatPrice(grandTotal, currencySymbol)}</span>
-				</div>
+				{!hideTotal && (
+					<div className="rbs1-order__total-row rbs1-order__total-row--grand">
+						<span>{__("Total Price", "rox-appointment-booking")}</span>
+						<span>{formatPrice(grandTotal, currencySymbol)}</span>
+					</div>
+				)}
 			</div>
 		</div>
 		</div>

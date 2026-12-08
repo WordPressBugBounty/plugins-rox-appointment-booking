@@ -83,6 +83,28 @@ class BookingConfirm extends AbstractREST
                 return $customFieldError;
             }
 
+            // Where the request came from, so a validator can word its answer
+            // for that screen. Unknown values fall back to the booking panel.
+            $channel = sanitize_key($params['channel'] ?? '');
+            if (!in_array($channel, ['booking_panel', 'customer_panel', 'ai_chat'], true)) {
+                $channel = 'booking_panel';
+            }
+
+            /**
+             * Validate a booking request before anything is written.
+             *
+             * Return a WP_Error to reject the booking (its message reaches the
+             * customer as is); return null to let it through.
+             *
+             * @param null|WP_Error $error   Null by default.
+             * @param array         $params  The raw booking request.
+             * @param string        $channel booking_panel | customer_panel | ai_chat.
+             */
+            $requestError = apply_filters('rox_appointment_booking_validate_booking_request', null, $params, $channel);
+            if (is_wp_error($requestError)) {
+                return $requestError;
+            }
+
             $customerService = new CustomerService();
 
             $customerResult = $customerService->saveCustomer($params);

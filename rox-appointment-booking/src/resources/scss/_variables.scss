@@ -1,3 +1,9 @@
 $app: '#rox-appointment-booking-app-root';
 $primary-color: blue;
 $font-size: 16px;
+
+// Admin layout breakpoints — the same numbers as lib/useViewport.js (antd's
+// `md` and `xl`). Phone is below $bp-tablet, desktop from $bp-desktop up.
+$bp-small: 576px;
+$bp-tablet: 768px;
+$bp-desktop: 1200px;

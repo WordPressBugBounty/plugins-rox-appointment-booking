@@ -245,7 +245,7 @@ class CalendarService
             'completed' => '#1890ff',
             'cancelled' => '#ff4d4f',
             'rejected' => '#ff4d4f',
-            'no-show' => '#8c8c8c',
+            'no_show' => '#8c8c8c',
             'active' => '#52c41a',
         ];
 

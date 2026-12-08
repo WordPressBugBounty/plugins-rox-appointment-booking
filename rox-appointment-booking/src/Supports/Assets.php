@@ -63,7 +63,7 @@ class Assets
      * @param string $src    Stylesheet URL.
      * @return void
      */
-    private static function maybeUseRtlStylesheet(string $handle, string $src): void
+    public static function maybeUseRtlStylesheet(string $handle, string $src): void
     {
         if ($src === '' || !is_rtl()) {
             return;

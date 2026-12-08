@@ -4,7 +4,7 @@ Tags: booking, reservation, appointments, calendar, WooCommerce appointments
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.3.6
+Stable tag: 1.3.7
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.txt
 
@@ -280,6 +280,17 @@ After activation, you can configure the plugin settings from the WordPress admin
 
 
 == Changelog ==
+Version: 1.3.7 // 2026-12-07
+* Added: Full RTL support.
+* Added: Empty states for the Appointments, Agents, Customers, Coupons and Orders lists.
+* Added: "Hide Price For Free Services" setting under Settings > Bookings.
+* Improved: The Payment step is called "Summary" on free bookings.
+* Fixed: A 100% coupon made a paid booking look free.
+* Fixed: Free orders showed "Free (Coupon)" without a coupon.
+* Fixed: "Summary" step label showed before a service was picked.
+* Fixed: Comments and phone field typing issues on RTL sites.
+* Fixed: Booking panel style conflict with Elementor.
+
 Version: 1.3.6 // 2026-11-23
 * Improved: Category slug can now be edited manually.
 * Improved: Hover styles for switches and info icons in the service form.

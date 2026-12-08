@@ -107,6 +107,7 @@ const Style2Panel = ({
 		paymentFooterAction,
 		setPaymentFooterAction,
 		customerInfoAttempted,
+		customerRestriction,
 		serviceIsGroup,
 		attendeesOpen,
 		extraServices,
@@ -114,6 +115,7 @@ const Style2Panel = ({
 		showExtraServices,
 		currentBookingForExtras,
 		stepKeys,
+		freeBookingNoPayment,
 		handleCustomerInfoSubmit,
 		handleCustomerInfoNext,
 		handleDateTimeSelect,
@@ -156,8 +158,17 @@ const Style2Panel = ({
 	// list shrink as they walk through it. Listing them all and marking the
 	// resolved ones done is what the design asks for.
 	const displayKeys = useMemo(
-		() => fullStepKeys(Boolean(hasLocations)),
-		[hasLocations],
+		// A free booking confirms from the Order Details review and never
+		// reaches the payment half of that step, so the rail drops Payment
+		// rather than listing a screen that never comes. This is the same
+		// genuine conditional `fullStepKeys` makes for Location — the rest of
+		// the list is deliberately unshortened, since steps that vanish as you
+		// walk through them read as broken.
+		() =>
+			fullStepKeys(Boolean(hasLocations)).filter(
+				(key) => !(key === "Payment" && freeBookingNoPayment),
+			),
+		[hasLocations, freeBookingNoPayment],
 	);
 	const labels = panelStepLabels(panelContent);
 	const displaySteps = useMemo(
@@ -211,7 +222,12 @@ const Style2Panel = ({
 			"informationHeading",
 			defaultHeadings.informationHeading,
 		),
-		OrderDetails: __("Verify Order Details", "rox-appointment-booking"),
+		// "Verify" asks the visitor to check something before moving on, which
+		// is right while a payment step follows it. On a free booking this
+		// review is the last screen, so it names what it is instead.
+		OrderDetails: freeBookingNoPayment
+			? __("Summary", "rox-appointment-booking")
+			: __("Verify Order Details", "rox-appointment-booking"),
 		Payment: __("Select Payment Type", "rox-appointment-booking"),
 	};
 
@@ -265,7 +281,16 @@ const Style2Panel = ({
 		}
 	}, [engineKey]);
 
-	const onOrderDetails = engineKey === "Payment" && !orderDetailsDone;
+	// Order Details is the first half of the Payment step, not a step of its
+	// own — reviewing the order is what `orderDetailsDone` closes off before
+	// the payment form takes over the same step.
+	//
+	// A free booking never has that second half: there is nothing to pay, and
+	// a summary after the review would be the very same screen twice. So it
+	// stays on the review and confirms from there, which is why the rail names
+	// this step "Summary" rather than "Payment".
+	const onOrderDetails =
+		engineKey === "Payment" && (!orderDetailsDone || freeBookingNoPayment);
 	const displayKey = onOrderDetails ? "OrderDetails" : engineKey;
 	const displayStep = displayKeys.indexOf(displayKey) + 1;
 	const isConfirmationStep = engineKey === "Complete";
@@ -325,7 +350,18 @@ const Style2Panel = ({
 		onNext = close;
 		onBack = close;
 	} else if (onOrderDetails) {
-		onNext = () => setOrderDetailsDone(true);
+		// On a free booking this review IS the last step, so its button books
+		// rather than moving on. Nothing publishes a footer action here — the
+		// payment form that normally would is never mounted — so the label and
+		// the handler come straight from here, guarded against a second send by
+		// the same flag the payment paths use.
+		if (freeBookingNoPayment) {
+			nextText = __("Confirm Booking", "rox-appointment-booking");
+			nextDisabled = isSubmittingBooking;
+			onNext = () => handleBookingSubmit("free");
+		} else {
+			onNext = () => setOrderDetailsDone(true);
+		}
 	} else if (displayKey === "Location") {
 		nextDisabled = !selectedLocationId;
 	} else if (displayKey === "Category") {
@@ -340,7 +376,10 @@ const Style2Panel = ({
 		nextDisabled = !selectedDate || !selectedStartTime;
 	} else if (displayKey === "Information") {
 		onNext = handleCustomerInfoNext;
+		nextDisabled = Boolean(customerRestriction?.blocked);
 	} else if (displayKey === "Payment") {
+		// Only reached with something to pay — a free booking stays on the
+		// review half of this step, which confirms from there.
 		nextText =
 			paymentFooterAction?.label ||
 			__("Confirm Payment", "rox-appointment-booking");
@@ -522,10 +561,14 @@ const Style2Panel = ({
 						// The Google button in the panel's own face and icon set —
 						// none of Google's presets is the grey row this design draws.
 						googleCustomFace
+						restrictionNotice={customerRestriction?.blocked ? customerRestriction.message : null}
 					/>
 				);
 
 			case "Payment":
+				// Only ever reached with something to pay: a free booking never
+				// leaves the Order Details half of this step (see
+				// `onOrderDetails`), so the review above is what it renders.
 				return (
 					<StripePaymentForm
 						bookings={bookingProcess}
@@ -546,6 +589,9 @@ const Style2Panel = ({
 						// own either — the panel header already carries the step name.
 						showMethodDescriptions
 						showHeading={false}
+						requiresPrepayment={Boolean(customerRestriction?.requiresPrepayment)}
+						prepaymentMessage={customerRestriction?.message || ""}
+						freeBookingNoPayment={freeBookingNoPayment}
 					/>
 				);
 

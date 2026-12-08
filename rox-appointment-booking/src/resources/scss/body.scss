@@ -24,3 +24,10 @@ html.wp-toolbar {
 #wpbody-content {
     padding: 0 !important;
 }
+
+/* Below 782px wp-admin pushes the page down 46px to clear its admin bar
+   (common.css `#wpbody { padding-top: 46px }`). The bar is hidden above, so
+   that space was left as an empty strip over our top bar on phones. */
+#wpbody {
+    padding-top: 0 !important;
+}

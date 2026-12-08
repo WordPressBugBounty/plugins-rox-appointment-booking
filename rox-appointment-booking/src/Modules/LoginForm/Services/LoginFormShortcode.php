@@ -122,6 +122,13 @@ class LoginFormShortcode
             $view_asset['version'] ?? ROX_APPOINTMENT_BOOKING_VERSION
         );
 
+        // Registered rather than enqueued, so the RTL swap has to be flagged
+        // here instead of Assets::enqueueStyle().
+        Assets::maybeUseRtlStylesheet(
+            self::VIEW_STYLE_HANDLE,
+            $build_url . 'blocks/login-form/view.css'
+        );
+
         self::$register_state = 'ok';
     }
 

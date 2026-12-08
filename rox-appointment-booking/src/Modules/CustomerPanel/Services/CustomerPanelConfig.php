@@ -50,7 +50,7 @@ class CustomerPanelConfig
             FILTER_VALIDATE_BOOLEAN
         );
 
-        return [
+        $config = [
             'nonce'       => wp_create_nonce('wp_rest'),
             // The language the customer is reading the panel in, passed back as
             // `lang` on every request so service names in their booking history
@@ -96,7 +96,19 @@ class CustomerPanelConfig
                 'email' => $userInfo->getEmail(),
                 'src'   => $thumbnail ?: $userInfo->getAvatarUrl(36),
             ],
+            // Set by an add-on when this customer may not book here as usual:
+            // ['restriction' => 'block'|'prepay', 'message' => string,
+            //  'bookingPageUrl' => string]. Null leaves Book New untouched.
+            'bookingRestriction' => null,
         ];
+
+        /**
+         * Filter the Customer Panel's window config.
+         *
+         * @param array      $config   The config handed to the panel bundle.
+         * @param mixed|null $customer The logged-in customer's CustomerModel, if any.
+         */
+        return apply_filters('rox_appointment_booking_customer_panel_config', $config, $customer);
     }
 
     /**

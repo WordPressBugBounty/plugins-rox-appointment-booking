@@ -165,6 +165,17 @@ class BookingPanelStructure extends AbstractREST
             // True when an add-on can change a service's price by date and time.
             "dynamicPricing" => \RoxAppointmentBooking\Supports\Pricing\ServicePrice::enabled(),
 
+            // Switched on under Settings > Bookings, this drops free prices
+            // from the summary and the confirmation at two scopes: a free
+            // service's own price and deposit lines, judged per booking, and
+            // the order total, judged on the total itself. So a paid extra
+            // service brings the total back while the free service it sits on
+            // still shows no price of its own.
+            "hidePriceWhenFree" => filter_var(
+                rox_appointment_booking_general_settings('hide_price_breakdown_for_free_services', false),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+
             // API endpoints for the booking panel
             "content" => [
                 "locationsApi" =>  esc_url_raw(get_rest_url(null, "rox-appointment-booking/v1/public/location")),

@@ -106,7 +106,9 @@ export default function RescheduleDrawer({ open, booking, onClose, onConfirm, su
               fontSize: "13.5px",
             }}
           >
-            <strong style={{ color: "var(--primary)" }}>Current:</strong>{" "}
+            {/* Isolated so the trailing colon stays put: the bidi algorithm
+                moves it to the front of the run on an RTL locale. */}
+            <strong style={{ color: "var(--primary)" }}><bdi>Current:</bdi></strong>{" "}
             {booking.weekday}, {booking.month} {booking.day} at {currentTime}
             {provider && <> with {provider}</>}
           </div>

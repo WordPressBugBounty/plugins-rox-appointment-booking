@@ -10,8 +10,26 @@
 .rox-appointment-booking-frontend {
   font-family: var(--rox-font-family, "Heebo", sans-serif);
   box-sizing: border-box;
-  
+
   *, *::before, *::after {
     box-sizing: inherit;
+  }
+
+  // Keep each text run from being reordered by the runs around it: a string
+  // left untranslated stays Latin while the panel runs right-to-left, and the
+  // bidi algorithm would otherwise pull a neighbour's digits or punctuation
+  // into it.
+  //
+  // `isolate`, never `plaintext`: `plaintext` also ALIGNS each run by its own
+  // direction, which would drag every untranslated Latin string to the left
+  // of an RTL panel, and the alignment cannot simply be set back here because
+  // much of this panel is deliberately centred. The few sentences whose own
+  // trailing "." / "?" still needed moving are wrapped in <bdi> at their
+  // source instead (see SelectionSidebar).
+  p, span, label, li, td, th,
+  h1, h2, h3, h4, h5, h6,
+  [class*="-title"], [class*="-text"], [class*="-label"],
+  [class*="-description"], [class*="-sub-title"] {
+    unicode-bidi: isolate;
   }
 }

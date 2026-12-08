@@ -110,7 +110,11 @@ function Panel() {
             onNavigate={navigate}
           />
         ) : view === "book-new" ? (
-          <BookNewView onNavigate={navigate} prefill={routeData} />
+          <BookNewView
+            onNavigate={navigate}
+            prefill={routeData}
+            restriction={config.bookingRestriction || null}
+          />
         ) : view === "payments" ? (
           <PaymentsView />
         ) : view === "profile" ? (

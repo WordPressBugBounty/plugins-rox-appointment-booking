@@ -886,7 +886,7 @@ class SaveAppointment extends AbstractREST
      * @param string $appointmentStatus
      * @return void
      */
-    private function syncRelatedOrderStatus(int $appointmentId, string $appointmentStatus): void
+    protected function syncRelatedOrderStatus(int $appointmentId, string $appointmentStatus): void
     {
         // Only statuses both lists share (cancelled, completed) carry over to the order.
         $orderStatus = $this->orderStatusFromAppointment($appointmentStatus);

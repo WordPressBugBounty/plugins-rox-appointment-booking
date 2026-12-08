@@ -2,6 +2,8 @@
 
 namespace RoxAppointmentBooking\Supports\BookingPanel;
 
+use RoxAppointmentBooking\Supports\Assets;
+
 if (!defined('ABSPATH')) exit; // Exit if accessed directly
 
 /**
@@ -79,6 +81,13 @@ class BookingButtonAssets
             $build_url . 'blocks/booking-panel/view.css',
             [FrontendPanelAssets::VIEW_HANDLE],
             $view_asset['version'] ?? ROX_APPOINTMENT_BOOKING_VERSION
+        );
+
+        // Registered rather than enqueued, so the RTL swap has to be flagged
+        // here instead of Assets::enqueueStyle().
+        Assets::maybeUseRtlStylesheet(
+            self::VIEW_HANDLE,
+            $build_url . 'blocks/booking-panel/view.css'
         );
 
         return true;

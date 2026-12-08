@@ -79,11 +79,32 @@ class CheckCustomerAvailability extends AbstractREST
             );
         }
 
+        /**
+         * Add-on answers about this email, merged into every response below.
+         *
+         * An add-on may set `blocked` (bool) to stop the customer at this step,
+         * `requires_prepayment` (bool) to rule out paying later, and `message`
+         * (string) to tell the customer why. Runs before the customer lookup:
+         * an email can be restricted without being a customer yet.
+         *
+         * @param array  $result       Empty by default.
+         * @param string $email        The sanitized email.
+         * @param array  $appointments The selected slots.
+         */
+        $precheck = apply_filters('rox_appointment_booking_customer_precheck', [], $email, $appointments);
+        $precheck = is_array($precheck) ? $precheck : [];
+
+        if (!empty($precheck['blocked'])) {
+            return rox_appointment_booking_rest_response(
+                data: ['conflict' => false] + $precheck
+            );
+        }
+
         // A brand-new customer has no existing bookings → never a conflict.
         $customer = CustomerModel::query()->where('email', $email)->first();
         if (!$customer) {
             return rox_appointment_booking_rest_response(
-                data: ['conflict' => false]
+                data: ['conflict' => false] + $precheck
             );
         }
 
@@ -131,7 +152,7 @@ class CheckCustomerAvailability extends AbstractREST
         }
 
         return rox_appointment_booking_rest_response(
-            data: ['conflict' => false]
+            data: ['conflict' => false] + $precheck
         );
     }
 }

@@ -18,7 +18,8 @@ import { Tooltip } from "antd";
 import { useSelect } from "@wordpress/data";
 import { __, sprintf } from "@wordpress/i18n";
 import { sanitize } from "../../../components/common/Sanitize.js";
-import { formatPrice } from "../../../lib/price.js";
+import { formatPrice, hidePriceWhenFree, priceValue } from "../../../lib/price.js";
+import { calculateAttendeePrice } from "../../../lib/attendeePrice.js";
 import { formatTimeOfDay } from "../../../lib/locale.js";
 import { useBookingStore } from "../../../redux/booking-store-context.js";
 import Icon from "../../../components/libs/Icon.jsx";
@@ -76,6 +77,27 @@ const CompleteStep = ({ bookings, customerInfo, bookingResponse }) => {
 		? Math.max(0, parseFloat(orderTotal || 0) - dueLater)
 		: null;
 
+	// Settings > Bookings > Appearance: nothing was priced, so there is no
+	// payment to report — a "Payment: $0.00" line is the reading this setting
+	// exists to avoid. Summed from the booked lines rather than read off the
+	// order, so a coupon that cleared a real bill still reports what was
+	// settled; only a booking that cost nothing to begin with drops the line.
+	//
+	// Priced through calculateAttendeePrice, not off `service.price`: a group
+	// service charges by its headcount, and a tiered one keeps its whole price
+	// in its tiers — base 0, "6-8 guests = $200" — so the base price alone
+	// would call a $1,400 booking free.
+	const hidePayment = hidePriceWhenFree(
+		content.hidePriceWhenFree,
+		sanitize(bookings, "array").reduce((total, booking) => {
+			const extras = sanitize(booking.extraServices, "array").reduce(
+				(sum, extra) => sum + priceValue(extra.price),
+				0,
+			);
+			return total + calculateAttendeePrice(booking.service, booking.attendees) + extras;
+		}, 0),
+	);
+
 	// The browser's own print, on the panel alone. `no-print` on the footer and
 	// on this button keeps the controls out of the printed sheet — everything
 	// else on the step is the receipt.
@@ -95,10 +117,13 @@ const CompleteStep = ({ bookings, customerInfo, bookingResponse }) => {
 			return null;
 		}
 
+		// Both runs isolated: the label ends in a colon and the value is often
+		// all neutral characters (a date, a price, an e-mail), which the bidi
+		// algorithm reorders on an RTL locale (":Date").
 		return (
 			<div className="rbs1-done__row" key={label}>
-				<span className="rbs1-done__label">{label}</span>
-				<span className="rbs1-done__value">{value}</span>
+				<span className="rbs1-done__label"><bdi>{label}</bdi></span>
+				<span className="rbs1-done__value"><bdi>{value}</bdi></span>
 			</div>
 		);
 	};
@@ -199,6 +224,7 @@ const CompleteStep = ({ bookings, customerInfo, bookingResponse }) => {
 							    would read as each booking costing the whole order. */}
 							{index === 0 &&
 								orderTotal !== undefined &&
+								!hidePayment &&
 								row(
 									__("Payment:", "rox-appointment-booking"),
 									`${formatPrice(
